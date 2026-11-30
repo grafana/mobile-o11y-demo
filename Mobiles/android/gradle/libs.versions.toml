@@ -4,7 +4,7 @@ androidxTestRunner = "1.6.2"
 androidxTestEspresso = "3.6.1"
 androidxTestJunit = "1.2.1"
 junit = "4.13.2"
-kotlin = "2.3.10"
+kotlin = "2.4.21"
 ksp = "2.3.6"
 composeBom = "2024.12.01"
 hilt = "2.60.1"
@@ -19,6 +19,10 @@ desugar = "2.1.4"
 datastore = "1.2.1"
 opentelemetryAndroid = "1.7.0-alpha"
 opentelemetryAndroidInstrumentation = "1.7.0-alpha"
+# Raises the OpenTelemetry Java version that opentelemetry-android-bom pins (CVE-2026-118259).
+# Keep both BOMs on the same release; mixing api and api-incubator versions crashes at startup.
+opentelemetryJava = "1.68.0"
+opentelemetryJavaAlpha = "1.68.0-alpha"
 byteBuddy = "1.18.5"
 junit4 = "4.13.2"
 proguardRetrace = "7.4.2"
@@ -50,6 +54,8 @@ okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 
 # OpenTelemetry Android
+opentelemetry-bom = { module = "io.opentelemetry:opentelemetry-bom", version.ref = "opentelemetryJava" }
+opentelemetry-bom-alpha = { module = "io.opentelemetry:opentelemetry-bom-alpha", version.ref = "opentelemetryJavaAlpha" }
 opentelemetry-android-bom = { module = "io.opentelemetry.android:opentelemetry-android-bom", version.ref = "opentelemetryAndroid" }
 opentelemetry-android-agent = { module = "io.opentelemetry.android:android-agent" }
 opentelemetry-android-core = { module = "io.opentelemetry.android:core" }

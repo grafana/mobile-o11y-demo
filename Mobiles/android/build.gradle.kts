@@ -9,6 +9,13 @@ buildscript {
                 useVersion("1.85")
                 because("CVE-2025-14813, CVE-2026-8763")
             }
+            // Other vulnerable transitive build-tooling libraries on the plugin classpath.
+            when ("${requested.group}:${requested.name}") {
+                "com.google.guava:guava" -> useVersion("33.7.2-jre")
+                "org.apache.commons:commons-lang3" -> useVersion("3.18.0")
+                "org.jdom:jdom2" -> useVersion("2.0.6.1")
+                "org.bitbucket.b_c:jose4j" -> useVersion("0.9.6")
+            }
         }
     }
 }
@@ -43,6 +50,18 @@ allprojects {
             if (requested.group == "org.bouncycastle" && requested.name.endsWith("-jdk18on")) {
                 useVersion("1.85")
                 because("CVE-2025-14813, CVE-2026-8763")
+            }
+            // Other vulnerable transitive libraries in the UTP, annotation-processor
+            // and unit-test configurations. None of them ship in the APK.
+            when ("${requested.group}:${requested.name}") {
+                "com.google.guava:guava" -> useVersion(
+                    if (requested.version.orEmpty().endsWith("-android")) "33.7.2-android" else "33.7.2-jre",
+                )
+                "org.apache.commons:commons-lang3" -> useVersion("3.18.0")
+                "org.apache.httpcomponents:httpclient" -> useVersion("4.5.14")
+                "org.json:json" -> useVersion("20260719")
+                "org.apache.logging.log4j:log4j-api",
+                "org.apache.logging.log4j:log4j-core" -> useVersion("2.26.1")
             }
         }
     }
