@@ -39,7 +39,10 @@ jobs:
           # Grafana Labs shared-workflows composite action (Vault OIDC). The repo
           # license may be AGPL; the workflow step does not ship AGPL code in the
           # demo app — only invokes the action at CI runtime (same pattern as k6).
+          # concurrent-ruby is MIT on RubyGems; GitHub reports "MIT AND Ruby". It is
+          # iOS build tooling (CocoaPods) for the React Native app and never ships.
           allow-dependencies-licenses: >-
+            pkg:gem/concurrent-ruby,
             pkg:githubactions/grafana/shared-workflows/actions/get-vault-secrets,
             pkg:pub/faro,
             pkg:pub/dartastic_opentelemetry,

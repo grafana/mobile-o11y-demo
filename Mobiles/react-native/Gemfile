@@ -1,7 +1,8 @@
 source 'https://rubygems.org'
 
-# You may use http://rbenv.org/ or https://rvm.io/ to install and use this version
-ruby ">= 2.6.10"
+# You may use http://rbenv.org/ or https://rvm.io/ to install and use this version.
+# activesupport 7.2 needs Ruby 3.1+, so the macOS system Ruby (2.6) no longer works.
+ruby ">= 3.1"
 
 # Exclude problematic versions of cocoapods and activesupport that causes build failures.
 gem 'cocoapods', '>= 1.13', '!= 1.15.0', '!= 1.15.1'
