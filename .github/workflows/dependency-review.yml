@@ -41,6 +41,9 @@ jobs:
           # demo app — only invokes the action at CI runtime (same pattern as k6).
           # concurrent-ruby is MIT on RubyGems; GitHub reports "MIT AND Ruby". It is
           # iOS build tooling (CocoaPods) for the React Native app and never ships.
+          # Dart SDK test packages are BSD-3-Clause; GitHub reports lowercase
+          # bsd-3-clause or none. Apple Swift packages are Apache-2.0, but GitHub
+          # reports no license for Package.resolved pins.
           allow-dependencies-licenses: >-
             pkg:gem/concurrent-ruby,
             pkg:githubactions/grafana/shared-workflows/actions/get-vault-secrets,
@@ -53,4 +56,14 @@ jobs:
             pkg:golang/golang.org/x/text,
             pkg:golang/golang.org/x/time,
             pkg:golang/github.com/tmthrgd/go-hex,
-            pkg:golang/go.k6.io/k6/v2
+            pkg:golang/go.k6.io/k6/v2,
+            pkg:pub/matcher,
+            pkg:pub/test,
+            pkg:pub/test_api,
+            pkg:pub/test_core,
+            pkg:pub/vector_math,
+            pkg:swift/github.com/apple/swift-asn1,
+            pkg:swift/github.com/apple/swift-certificates,
+            pkg:swift/github.com/apple/swift-crypto,
+            pkg:swift/github.com/apple/swift-nio-extras,
+            pkg:swift/github.com/apple/swift-nio-http2

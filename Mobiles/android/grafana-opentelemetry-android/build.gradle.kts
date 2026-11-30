@@ -25,6 +25,8 @@ android {
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
+    api(platform(libs.opentelemetry.bom))
+    api(platform(libs.opentelemetry.bom.alpha))
     api(platform(libs.opentelemetry.android.bom))
     api(libs.opentelemetry.android.agent)
 

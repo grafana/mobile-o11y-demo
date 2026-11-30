@@ -33,8 +33,8 @@ github.com/go-logr/stdr
 # github.com/google/uuid v1.6.0
 ## explicit
 github.com/google/uuid
-# github.com/gorilla/websocket v1.5.3
-## explicit; go 1.12
+# github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4
+## explicit; go 1.20
 github.com/gorilla/websocket
 # github.com/grafana/otel-profiling-go v0.6.0
 ## explicit; go 1.25.0
@@ -321,7 +321,9 @@ golang.org/x/net/http2/hpack
 golang.org/x/net/idna
 golang.org/x/net/internal/httpcommon
 golang.org/x/net/internal/httpsfv
+golang.org/x/net/internal/socks
 golang.org/x/net/internal/timeseries
+golang.org/x/net/proxy
 golang.org/x/net/trace
 # golang.org/x/sys v0.50.0
 ## explicit; go 1.26.0
