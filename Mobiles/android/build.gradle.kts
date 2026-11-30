@@ -9,7 +9,6 @@ buildscript {
                 useVersion("1.85")
                 because("CVE-2025-14813, CVE-2026-8763")
             }
-            // Other vulnerable transitive build-tooling libraries on the plugin classpath.
             when ("${requested.group}:${requested.name}") {
                 "com.google.guava:guava" -> useVersion("33.7.2-jre")
                 "org.apache.commons:commons-lang3" -> useVersion("3.18.0")
@@ -51,8 +50,6 @@ allprojects {
                 useVersion("1.85")
                 because("CVE-2025-14813, CVE-2026-8763")
             }
-            // Other vulnerable transitive libraries in the UTP, annotation-processor
-            // and unit-test configurations. None of them ship in the APK.
             when ("${requested.group}:${requested.name}") {
                 "com.google.guava:guava" -> useVersion(
                     if (requested.version.orEmpty().endsWith("-android")) "33.7.2-android" else "33.7.2-jre",
