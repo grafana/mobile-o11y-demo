@@ -1,0 +1,413 @@
+# QuickPizza_ReactNative (Faro collector) — Android APK or iOS Simulator.
+name: Telemetry — React Native
+
+on:
+  workflow_call:
+    inputs:
+      platform:
+        type: string
+        required: true
+        description: android or ios
+      run_handled_exception:
+        type: string
+        required: true
+      run_crash:
+        type: string
+        required: true
+
+env:
+  TELEMETRY_PROFILE: dual-stack
+
+jobs:
+  run:
+    runs-on: ${{ inputs.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
+    timeout-minutes: 75
+    environment: mobile-demo-telemetry
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      RUN_HANDLED_EXCEPTION_DIAGNOSTICS: ${{ inputs.run_handled_exception }}
+      RUN_CRASH_DIAGNOSTICS: ${{ inputs.run_crash }}
+      FARO_SOURCEMAP_DEV_ENDPOINT: ${{ vars.FARO_SOURCEMAP_DEV_ENDPOINT }}
+      FARO_SOURCEMAP_DEV_STACK_ID: ${{ vars.FARO_SOURCEMAP_DEV_STACK_ID }}
+      # GitHub vars use *_RN_APP_ID; job env uses generic names in steps below.
+      FARO_SOURCEMAP_DEV_APP_ID: ${{ vars.FARO_SOURCEMAP_DEV_RN_APP_ID }}
+      FARO_SOURCEMAP_PROD_ENDPOINT: ${{ vars.FARO_SOURCEMAP_PROD_ENDPOINT }}
+      FARO_SOURCEMAP_PROD_STACK_ID: ${{ vars.FARO_SOURCEMAP_PROD_STACK_ID }}
+      FARO_SOURCEMAP_PROD_APP_ID: ${{ vars.FARO_SOURCEMAP_PROD_RN_APP_ID }}
+
+    steps:
+      - name: Get Vault secrets
+        uses: grafana/shared-workflows/actions/get-vault-secrets@5d7e361bc7e0a183cde8afe9899fb7b596d2659b # v1.2.0
+        with:
+          repo_secrets: |
+            OPENAI_API_KEY=openai_api_key:value
+            MOBILE_TELEMETRY_DESTINATIONS=mobile_telemetry_destinations:value
+
+      - name: Get optional symbol-upload secrets
+        if: inputs.platform == 'android'
+        uses: grafana/shared-workflows/actions/get-vault-secrets@a53fc80bc30b0a16a262520465db899fa3af08b7 # v1.3.2
+        with:
+          ignore_missing: true
+          repo_secrets: |
+            FARO_SOURCEMAP_DEV_API_KEY=faro_sourcemap_primary_api_key:value
+            FARO_SOURCEMAP_PROD_API_KEY=faro_sourcemap_secondary_api_key:value
+
+      - name: Checkout code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Start dual-stack forwarding (Android)
+        if: inputs.platform == 'android'
+        run: |
+          sudo apt-get update && sudo apt-get install -y build-essential libssl-dev libpcre2-dev
+          bash Mobiles/telemetry/install-tools.sh
+          python3 Mobiles/telemetry/ci.py android
+
+      - name: Start dual-stack forwarding (iOS)
+        if: inputs.platform == 'ios'
+        run: |
+          brew install openssl@3 pcre2
+          bash Mobiles/telemetry/install-tools.sh
+          python3 Mobiles/telemetry/ci.py ios
+
+      - name: Free disk space (Android)
+        if: inputs.platform == 'android'
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          sudo apt-get clean
+
+      - name: Build QuickPizza backend image (Android)
+        if: inputs.platform == 'android'
+        run: docker build -t quickpizza-mobile-local:ci .
+
+      - name: Set up Java
+        if: inputs.platform == 'android'
+        uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+        with:
+          distribution: "zulu"
+          java-version: "17"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: ">=24.5.0"
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install React Native dependencies
+        working-directory: Mobiles/react-native
+        run: yarn install --immutable
+
+      - name: Set up Ruby
+        if: inputs.platform == 'ios'
+        uses: ruby/setup-ruby@afeafc3d1ab54a631816aba4c914a0081c12ff2f # v1.310.0
+        with:
+          ruby-version: "3.3"
+          bundler-cache: false
+
+      - name: Install React Native iOS dependencies
+        if: inputs.platform == 'ios'
+        working-directory: Mobiles/react-native
+        run: |
+          bundle config set path vendor/bundle
+          bundle install
+          cd ios
+          bundle exec pod install
+
+      - name: Create React Native config.json for CI
+        working-directory: Mobiles/react-native
+        env:
+          FARO_COLLECTOR_URL: ${{ env.FARO_COLLECTOR_URL_RN }}
+        run: |
+          cat > config.json << EOF
+          {
+            "FARO_COLLECTOR_URL": "${FARO_COLLECTOR_URL}",
+            "BASE_URL": "",
+            "PORT": "3333"
+          }
+          EOF
+          echo "Created React Native config.json (FARO_COLLECTOR_URL redacted)"
+
+      - name: Resolve React Native demo app version
+        run: |
+          DEMO_APP_BASE_VERSION="$(node .github/scripts/read-demo-app-base-version.mjs react-native)"
+          DEMO_APP_VERSION="$(node .github/scripts/resolve-demo-app-version.mjs "${DEMO_APP_BASE_VERSION}")"
+          echo "DEMO_APP_VERSION=${DEMO_APP_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Build React Native APK (release or debug)
+        if: inputs.platform == 'android'
+        working-directory: Mobiles/react-native/android
+        env:
+          DEV_ENDPOINT: ${{ env.FARO_SOURCEMAP_DEV_ENDPOINT }}
+          DEV_APP_ID: ${{ env.FARO_SOURCEMAP_DEV_APP_ID }}
+          DEV_STACK_ID: ${{ env.FARO_SOURCEMAP_DEV_STACK_ID }}
+        run: |
+          set -euo pipefail
+          unset FARO_SOURCEMAP_ENDPOINT FARO_SOURCEMAP_APP_ID FARO_SOURCEMAP_STACK_ID FARO_SOURCEMAP_API_KEY || true
+          if [ -n "${DEV_ENDPOINT:-}" ] && [ -n "${DEV_APP_ID:-}" ] && [ -n "${DEV_STACK_ID:-}" ]; then
+            export DEMO_APP_VERSION="${DEMO_APP_VERSION}"
+            ./gradlew :app:assembleRelease -PquickpizzaDemoVersionName="${DEMO_APP_VERSION}"
+            echo "REACT_NATIVE_STAGE_FROM=release" >> "$GITHUB_ENV"
+          else
+            cd ..
+            mkdir -p android/app/src/main/assets
+            yarn react-native bundle --platform android --dev true --entry-file index.js \
+              --bundle-output android/app/src/main/assets/index.android.bundle \
+              --assets-dest android/app/src/main/res
+            cd android
+            ./gradlew :app:assembleDebug -PquickpizzaDemoVersionName="${DEMO_APP_VERSION}"
+            echo "REACT_NATIVE_STAGE_FROM=debug" >> "$GITHUB_ENV"
+          fi
+
+      - name: Upload React Native JS source map to dev stack (faro-cli)
+        if: ${{ inputs.platform == 'android' && env.REACT_NATIVE_STAGE_FROM == 'release' && env.FARO_SOURCEMAP_DEV_ENDPOINT != '' && env.FARO_SOURCEMAP_DEV_APP_ID != '' && env.FARO_SOURCEMAP_DEV_STACK_ID != '' && env.FARO_SOURCEMAP_DEV_API_KEY != '' }}
+        working-directory: Mobiles/react-native
+        env:
+          DEV_ENDPOINT: ${{ env.FARO_SOURCEMAP_DEV_ENDPOINT }}
+          DEV_APP_ID: ${{ env.FARO_SOURCEMAP_DEV_APP_ID }}
+          DEV_STACK_ID: ${{ env.FARO_SOURCEMAP_DEV_STACK_ID }}
+          DEV_API_KEY: ${{ env.FARO_SOURCEMAP_DEV_API_KEY }}
+        run: |
+          set -euo pipefail
+          npx --yes @grafana/faro-cli@latest metro upload \
+            --map android/app/build/generated/sourcemaps/react/release/index.android.bundle.map \
+            --endpoint "${DEV_ENDPOINT}" \
+            --app-id "${DEV_APP_ID}" \
+            --stack-id "${DEV_STACK_ID}" \
+            --api-key "${DEV_API_KEY}" \
+            --bundle-id "$(cat android/app/build/faro/bundle-id-release.txt)" \
+            --verbose
+
+      - name: Upload React Native Android symbols to dev stack (faro-cli)
+        if: ${{ inputs.platform == 'android' && env.REACT_NATIVE_STAGE_FROM == 'release' && env.FARO_SOURCEMAP_DEV_ENDPOINT != '' && env.FARO_SOURCEMAP_DEV_APP_ID != '' && env.FARO_SOURCEMAP_DEV_STACK_ID != '' && env.FARO_SOURCEMAP_DEV_API_KEY != '' }}
+        working-directory: Mobiles/react-native/android
+        env:
+          DEV_API_KEY: ${{ env.FARO_SOURCEMAP_DEV_API_KEY }}
+          DEMO_APP_VERSION: ${{ env.DEMO_APP_VERSION }}
+        run: |
+          npx --yes @grafana/faro-cli@latest android upload \
+            --mapping app/build/outputs/mapping/release/mapping.txt \
+            --native-symbols app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip \
+            --endpoint "${{ env.FARO_SOURCEMAP_DEV_ENDPOINT }}" \
+            --app-id "${{ env.FARO_SOURCEMAP_DEV_APP_ID }}" \
+            --stack-id "${{ env.FARO_SOURCEMAP_DEV_STACK_ID }}" \
+            --api-key "${DEV_API_KEY}" \
+            --application-id com.grafana.quickpizza.rn \
+            --version-code 1 \
+            --version-name "${DEMO_APP_VERSION}" \
+            --verbose
+
+      - name: Upload React Native JS source map to prod stack (faro-cli)
+        if: ${{ inputs.platform == 'android' && env.REACT_NATIVE_STAGE_FROM == 'release' && env.FARO_SOURCEMAP_PROD_ENDPOINT != '' && env.FARO_SOURCEMAP_PROD_APP_ID != '' && env.FARO_SOURCEMAP_PROD_STACK_ID != '' && env.FARO_SOURCEMAP_PROD_API_KEY != '' }}
+        working-directory: Mobiles/react-native
+        run: |
+          set -euo pipefail
+          npx --yes @grafana/faro-cli@latest metro upload \
+            --map android/app/build/generated/sourcemaps/react/release/index.android.bundle.map \
+            --endpoint "${{ env.FARO_SOURCEMAP_PROD_ENDPOINT }}" \
+            --app-id "${{ env.FARO_SOURCEMAP_PROD_APP_ID }}" \
+            --stack-id "${{ env.FARO_SOURCEMAP_PROD_STACK_ID }}" \
+            --api-key "${{ env.FARO_SOURCEMAP_PROD_API_KEY }}" \
+            --bundle-id "$(cat android/app/build/faro/bundle-id-release.txt)" \
+            --verbose
+
+      - name: Upload React Native Android symbols to prod stack (faro-cli)
+        if: ${{ inputs.platform == 'android' && env.REACT_NATIVE_STAGE_FROM == 'release' && env.FARO_SOURCEMAP_PROD_ENDPOINT != '' && env.FARO_SOURCEMAP_PROD_APP_ID != '' && env.FARO_SOURCEMAP_PROD_STACK_ID != '' && env.FARO_SOURCEMAP_PROD_API_KEY != '' }}
+        working-directory: Mobiles/react-native/android
+        run: |
+          npx --yes @grafana/faro-cli@latest android upload \
+            --mapping app/build/outputs/mapping/release/mapping.txt \
+            --native-symbols app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip \
+            --endpoint "${{ env.FARO_SOURCEMAP_PROD_ENDPOINT }}" \
+            --app-id "${{ env.FARO_SOURCEMAP_PROD_APP_ID }}" \
+            --stack-id "${{ env.FARO_SOURCEMAP_PROD_STACK_ID }}" \
+            --api-key "${{ env.FARO_SOURCEMAP_PROD_API_KEY }}" \
+            --application-id com.grafana.quickpizza.rn \
+            --version-code 1 \
+            --version-name "${{ env.DEMO_APP_VERSION }}" \
+            --verbose
+
+      - name: Stage APK for e2e
+        if: inputs.platform == 'android'
+        run: |
+          mkdir -p apk/react-native
+          if [ "${REACT_NATIVE_STAGE_FROM}" = "release" ]; then
+            cp Mobiles/react-native/android/app/build/outputs/apk/release/app-release.apk apk/react-native/app-release.apk
+          else
+            cp Mobiles/react-native/android/app/build/outputs/apk/debug/app-debug.apk apk/react-native/app-debug.apk
+          fi
+
+      - name: Build React Native iOS .app for Simulator
+        if: inputs.platform == 'ios'
+        id: build-react-native-ios-app
+        working-directory: Mobiles/react-native
+        run: |
+          set -e
+          mkdir -p ios/build/ci
+          set +e
+          FORCE_BUNDLING=1 xcodebuild \
+            -workspace ios/QuickPizza.xcworkspace \
+            -scheme QuickPizza \
+            -configuration Release \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath ios/DerivedData \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            PRODUCT_BUNDLE_IDENTIFIER=com.grafana.quickpizza \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=YES \
+            build > ios/build/ci/xcodebuild.log 2>&1
+          build_status=$?
+          set -e
+          if [ "$build_status" -ne 0 ]; then
+            tail -300 ios/build/ci/xcodebuild.log
+            exit "$build_status"
+          fi
+          APP_PATH=$(find ios/DerivedData/Build/Products -name "QuickPizza.app" -type d | head -1)
+          test -n "$APP_PATH"
+          echo "app_path=$(pwd)/$APP_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Start QuickPizza backend (Docker Compose)
+        if: inputs.platform == 'android'
+        env:
+          DEPLOYMENT_ENVIRONMENT: ci
+          ALLOY_FILE_NAME: cloud-dev.alloy
+          QUICKPIZZA_IMAGE: quickpizza-mobile-local:ci
+          QUICKPIZZA_OTEL_RECORD_BODIES: "true"
+        run: |
+          bash Mobiles/telemetry/backend-compose.sh up -d
+          for i in {1..60}; do
+            if curl -fsS "http://localhost:3333/ready" > /dev/null 2>&1; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+
+      - name: Wait for backend Alloy (Android)
+        if: inputs.platform == 'android'
+        run: |
+          for i in {1..60}; do
+            if curl -fsS http://127.0.0.1:12345/-/ready >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+
+      - name: Set up Go (QuickPizza backend)
+        if: inputs.platform == 'ios'
+        uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+        with:
+          go-version-file: go.mod
+
+      - name: Build QuickPizza backend (iOS)
+        if: inputs.platform == 'ios'
+        run: make build-go
+
+      - name: Start QuickPizza backend (native)
+        if: inputs.platform == 'ios'
+        env:
+          DEPLOYMENT_ENVIRONMENT: ci
+        run: |
+          set -e
+          touch backend-ios.log
+          QUICKPIZZA_TRUST_CLIENT_TRACEID=1 \
+          QUICKPIZZA_ENABLE_ALL_SERVICES=1 \
+          QUICKPIZZA_DB= \
+          QUICKPIZZA_RECOMMENDATIONS_HTTP_CLIENT_TIMEOUT=10s \
+          QUICKPIZZA_OTLP_ENDPOINT="${QUICKPIZZA_OTLP_ENDPOINT:?Forwarding endpoint missing}" \
+          QUICKPIZZA_OTEL_SERVICE_NAME=quickpizza-ios-ci-backend \
+          QUICKPIZZA_OTEL_RECORD_BODIES=true \
+          OTEL_RESOURCE_ATTRIBUTES="deployment.environment=${DEPLOYMENT_ENVIRONMENT},service.version=quickpizza-local" \
+          ./bin/quickpizza > backend-ios.log 2>&1 &
+          echo "$!" > backend-ios.pid
+          for i in {1..60}; do
+            if curl -fsS "http://localhost:3333/ready" > /dev/null 2>&1; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+
+      - name: Enable KVM group permissions
+        if: inputs.platform == 'android'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot iOS simulator
+        if: inputs.platform == 'ios'
+        run: |
+          IFS=$'\t' read -r DEVICE_UDID _ < <(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          for runtime in sorted(data.get("devices", {}).keys(), reverse=True):
+              for d in data["devices"][runtime]:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      print(d["udid"], d["name"], sep="\t")
+                      sys.exit(0)
+          sys.exit(1)
+          ')
+          xcrun simctl boot "$DEVICE_UDID" || true
+          xcrun simctl bootstatus "$DEVICE_UDID" -b
+
+      - name: Install shared e2e report generator deps
+        working-directory: Mobiles/e2e/report-generator
+        run: npm ci --ignore-scripts
+
+      - name: Run Android emulator and e2e tests
+        if: inputs.platform == 'android'
+        timeout-minutes: 45
+        uses: reactivecircus/android-emulator-runner@b530d96654c385303d652368551fb075bc2f0b6b # v2.35.0
+        env:
+          OPENAI_API_KEY: ${{ env.OPENAI_API_KEY }}
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 2048M
+          disable-animations: true
+          disable-spellchecker: true
+          disk-size: 4096M
+          heap-size: 384M
+          emulator-boot-timeout: 300
+          emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics -camera-back none -camera-front none"
+          script: bash .github/scripts/mobile-telemetry-android-e2e.sh react-native
+
+      - name: Install iOS app and run e2e tests
+        if: inputs.platform == 'ios'
+        timeout-minutes: 45
+        env:
+          OPENAI_API_KEY: ${{ env.OPENAI_API_KEY }}
+        run: bash .github/scripts/mobile-telemetry-ios-e2e.sh react-native "${{ steps.build-react-native-ios-app.outputs.app_path }}"
+
+      - name: Finish telemetry export
+        run: |
+          sleep 30
+          python3 Mobiles/telemetry/telemetry.py status --run-dir Mobiles/telemetry/.runtime/ci
+
+      - name: Upload e2e test results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: e2e-test-results-react-native-${{ inputs.platform }}
+          path: Mobiles/e2e/results/
+          retention-days: 1
+          if-no-files-found: ignore
+
+      - name: Stop backend (Android)
+        if: always() && inputs.platform == 'android'
+        run: |
+          bash Mobiles/telemetry/backend-compose.sh drain || true
+          bash Mobiles/telemetry/backend-compose.sh down -v || true
+
+      - name: Stop backend (iOS)
+        if: always() && inputs.platform == 'ios'
+        run: |
+          if [ -f backend-ios.pid ]; then kill "$(cat backend-ios.pid)" || true; fi
+
+      - name: Stop dual-stack forwarding
+        if: always()
+        run: python3 Mobiles/telemetry/telemetry.py stop --run-dir Mobiles/telemetry/.runtime/ci

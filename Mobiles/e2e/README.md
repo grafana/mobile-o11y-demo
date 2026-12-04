@@ -107,12 +107,16 @@ once) shared by all flows. The HTML report is built by `report-generator/`.
 | [`mobile_demo_telemetry_build.yaml`](../../.github/workflows/mobile_demo_telemetry_build.yaml) | `pull_request` | No | Build checks, forwarding and version-script tests |
 | [`mobile_demo_telemetry.yaml`](../../.github/workflows/mobile_demo_telemetry.yaml) | every 2 h, `workflow_dispatch`, path-filtered push to `main` | Yes | Build, e2e and dual-stack Grafana Cloud telemetry |
 
-The full workflow runs two legs in parallel. The Android leg (`ubuntu-latest`)
-starts the backend with Docker Compose, builds the Flutter, React Native and
-native Android APKs and runs each on one emulator. The iOS leg (`macos-26`)
-runs the backend natively and does the same for the three iOS apps on one
-simulator. Builds are not uploaded; only e2e results (1-day retention) and logs
-are. Secrets: [telemetry/README.md](../telemetry/README.md#github-actions).
+The full workflow runs **six parallel jobs** (`fail-fast: false` on Flutter/RN matrix legs):
+
+| Workflow job | FE O11y app | Device |
+| --- | --- | --- |
+| `android-telemetry` | QuickPizza_Android (OTLP) | Android emulator |
+| `ios-telemetry` | QuickPizza_iOS (OTLP) | iOS Simulator |
+| `flutter-telemetry` (android / ios) | QuickPizza_Flutter | emulator / simulator |
+| `react-native-telemetry` (android / ios) | QuickPizza_ReactNative | emulator / simulator |
+
+Implementation lives in `.github/workflows/telemetry_*.yaml` (one reusable workflow per demo app). Each leg has its own dual-stack forwarding, backend, build, and E2E. Secrets: [telemetry/README.md](../telemetry/README.md#github-actions).
 
 A green run confirms the UI flow, not telemetry delivery. Check the target
 stacks for the data.
