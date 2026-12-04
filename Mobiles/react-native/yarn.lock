@@ -1495,18 +1495,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@grafana/faro-cli@npm:0.13.4, @grafana/faro-cli@npm:^0.13.4":
-  version: 0.13.4
-  resolution: "@grafana/faro-cli@npm:0.13.4"
+"@grafana/faro-cli@npm:0.14.0, @grafana/faro-cli@npm:^0.14.0":
+  version: 0.14.0
+  resolution: "@grafana/faro-cli@npm:0.14.0"
   dependencies:
     "@grafana/faro-bundlers-shared": "npm:^0.13.2"
     commander: "npm:^15.0.0"
     dotenv: "npm:^18.0.0"
-    glob: "npm:^13.0.0"
+    glob: "npm:^14.0.0"
     tar: "npm:^7.5.21"
   bin:
     faro-cli: dist/cjs/cli.cjs
-  checksum: 10c0/7ee7653d3e66e5ecfac3e9f59df9876a6aed8522bd2338e6cea65916a7b93ec8939ddfe8852cad3f2fe3c409bb2ba5063debfe215144e4dc8e8cbef58151e5da
+  checksum: 10c0/1f7c542b2d427d684ee23168a1e6985332555bf29011097d408ffb65afcc97a5b40d7ee85c869d656e2810ad727b6acfaa74090bebd3d693b55d76683366d6c8
   languageName: node
   linkType: hard
 
@@ -1520,18 +1520,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@grafana/faro-metro-plugin@npm:0.5.4":
-  version: 0.5.4
-  resolution: "@grafana/faro-metro-plugin@npm:0.5.4"
+"@grafana/faro-metro-plugin@npm:0.5.5":
+  version: 0.5.5
+  resolution: "@grafana/faro-metro-plugin@npm:0.5.5"
   dependencies:
     "@grafana/faro-bundlers-shared": "npm:^0.13.2"
-    "@grafana/faro-cli": "npm:^0.13.4"
+    "@grafana/faro-cli": "npm:^0.14.0"
     source-map: "npm:^0.8.0"
   peerDependencies:
     metro: ">=0.81.0"
   bin:
     faro-upload-source-map: bin/faro-upload-source-map.js
-  checksum: 10c0/c0604996118da394558350e67d0c00c8a95c6ddc14c8d202d0e649421eab3e8a3d041e4b03026c81af4bbbf546c54fd9a3d0ea92933df6f8c211e0003160c3b9
+  checksum: 10c0/52443ce7769dbe8700a6a5955269738062b5642bfd47bb5b4a1e760d9f1ecfdcb4118763f106f12e81ee59e7310179a0648f30c190aef8c8820de35116471323
   languageName: node
   linkType: hard
 
@@ -3207,8 +3207,8 @@ __metadata:
     "@babel/core": "npm:^7.25.2"
     "@babel/preset-env": "npm:^7.25.3"
     "@babel/runtime": "npm:^7.25.0"
-    "@grafana/faro-cli": "npm:0.13.4"
-    "@grafana/faro-metro-plugin": "npm:0.5.4"
+    "@grafana/faro-cli": "npm:0.14.0"
+    "@grafana/faro-metro-plugin": "npm:0.5.5"
     "@grafana/faro-react-native": "npm:1.5.0"
     "@grafana/faro-react-native-tracing": "npm:2.0.4"
     "@react-native-async-storage/async-storage": "npm:^1.21.0"
@@ -5402,7 +5402,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:^14.0.2":
+"glob@npm:^14.0.0":
   version: 14.0.6
   resolution: "glob@npm:14.0.6"
   dependencies:
@@ -8925,21 +8925,21 @@ __metadata:
   linkType: hard
 
 "tar@npm:^7.5.21, tar@npm:^7.5.4":
-  version: 7.5.22
-  resolution: "tar@npm:7.5.22"
+  version: 7.5.24
+  resolution: "tar@npm:7.5.24"
   dependencies:
     "@isaacs/fs-minipass": "npm:^4.0.0"
     chownr: "npm:^3.0.0"
     minipass: "npm:^7.1.2"
     minizlib: "npm:^3.1.0"
     yallist: "npm:^5.0.0"
-  checksum: 10c0/1311f6be85a8157ac4c9147bae43e13923d2a1aae15e4aa1bd5239e4e03d2cf53cfe103dde7f35832fbb4c938b042856bc8e9a0afd29abd05e2d1608788c4fea
+  checksum: 10c0/6e9b955e6af05fdabf0400cd166f45795c7595657906a9afb1a86fe94a491936e1a7c1d068ec9ab8145db0fea66f0294db0a23f2e0183124d110df450f154275
   languageName: node
   linkType: hard
 
 "terser@npm:^5.15.0":
-  version: 5.46.1
-  resolution: "terser@npm:5.46.1"
+  version: 5.51.4
+  resolution: "terser@npm:5.51.4"
   dependencies:
     "@jridgewell/source-map": "npm:^0.3.3"
     acorn: "npm:^8.15.0"
@@ -8947,7 +8947,7 @@ __metadata:
     source-map-support: "npm:~0.5.20"
   bin:
     terser: bin/terser
-  checksum: 10c0/45ba6566af976c518ff4e140250348d606761af822e23ea28d95b30fcf60fb69d3fabd93c6fafa4085d9fe31b67207e58b8480a64370b6cca07066c434101602
+  checksum: 10c0/eae8fe3d3c7f3f214df468141ce85f6e9be99d34ce21500e335bb48e432f323b15058be9142f04f030c749e6f3db159d6c05e060f88a164e057887716df47785
   languageName: node
   linkType: hard
 
