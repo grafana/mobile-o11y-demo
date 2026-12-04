@@ -141,8 +141,6 @@ dependencies {
     implementation(libs.datastore.preferences)
 
     // OpenTelemetry Android
-    implementation(platform(libs.opentelemetry.bom))
-    implementation(platform(libs.opentelemetry.bom.alpha))
     implementation(platform(libs.opentelemetry.android.bom))
     implementation(project(":grafana-opentelemetry-android"))
     implementation(libs.opentelemetry.sdk)
@@ -150,8 +148,6 @@ dependencies {
     implementation(libs.opentelemetry.android.compose.navigation)
     implementation(libs.opentelemetry.android.okhttp3.library)
     implementation(libs.opentelemetry.okhttp3)
-    byteBuddy(platform(libs.opentelemetry.bom))
-    byteBuddy(platform(libs.opentelemetry.bom.alpha))
     byteBuddy(libs.opentelemetry.android.okhttp3.agent)
 
     // TODO(opentelemetry-android#764): remove with com.grafana.quickpizza.nativecrash package.
