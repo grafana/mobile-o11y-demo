@@ -69,37 +69,49 @@ Vault secrets, both read from field `value`:
   values (no `${ENV_VAR}` placeholders).
 - `openai_api_key`: the OpenAI key for the [e2e runner](../e2e/README.md).
 
-**Android native symbol upload (CI only):** the `mobile_demo_telemetry` workflow
-builds the native Android demo as **release** only when **all four** primary
-settings are set (three GitHub variables below + `FARO_SOURCEMAP_PRIMARY_API_KEY`
-from Vault). Then it uploads symbols to the **primary** stack via
- **`com.grafana.faro.android-symbols`**, and optionally to the **secondary** stack
-via **`faro-cli android upload`** (same `mapping.txt` /
-`native-debug-symbols.zip`). If any primary value is missing, the job uses
-**`assembleDebug`** instead (no symbol upload; E2E telemetry still runs).
+**Release + source map upload (CI only):** the `mobile_demo_telemetry` workflow
+builds **native Android** and **React Native (Android)** as **release** when dev
+**endpoint**, **stack id**, and the matching **app id** are set (API keys are not
+required to compile release). **`faro-cli`** uploads symbols/maps to **dev** and
+(optionally) **prod** after the build (`android upload`, `metro upload` for RN
+JS). Release builds do **not** pass `FARO_SOURCEMAP_*` into Gradle/Metro in CI. If
+dev endpoint/stack/app id are incomplete, those apps use **`assembleDebug`** (E2E
+telemetry still runs; no obfuscation).
 
 **A. GitHub Actions environment `mobile-demo-telemetry` — variables** (non-secret):
 
-| Variable | Role |
+| Variable | Example / role |
 | --- | --- |
-| `FARO_SOURCEMAP_PRIMARY_ENDPOINT` | FE O11y (primary stack) → app → **Settings → Source maps** — API base URL (`…/faro/api/v1`) |
-| `FARO_SOURCEMAP_PRIMARY_APP_ID` | App id (primary) |
-| `FARO_SOURCEMAP_PRIMARY_STACK_ID` | Stack id (primary) |
-| `FARO_SOURCEMAP_SECONDARY_ENDPOINT` | Same for **secondary** stack (optional: leave empty to skip `faro-cli` upload) |
-| `FARO_SOURCEMAP_SECONDARY_APP_ID` | App id (secondary; QuickPizza_Android registration on that stack) |
-| `FARO_SOURCEMAP_SECONDARY_STACK_ID` | Stack id (secondary) |
+| `FARO_SOURCEMAP_DEV_ENDPOINT` | `https://faro-api-dev-us-east-0.grafana-dev.net/faro/api/v1` (no `/app/…/sourcemaps`) |
+| `FARO_SOURCEMAP_DEV_STACK_ID` | Stack id for `mobileo11y.grafana-dev.net` |
+| `FARO_SOURCEMAP_DEV_ANDROID_APP_ID` | FE O11y app id — **QuickPizza_Android** on dev |
+| `FARO_SOURCEMAP_DEV_RN_APP_ID` | FE O11y app id — **QuickPizza_ReactNative** on dev |
+| `FARO_SOURCEMAP_PROD_ENDPOINT` | `https://faro-api-prod-eu-west-2.grafana.net/faro/api/v1` |
+| `FARO_SOURCEMAP_PROD_STACK_ID` | Stack id for `mobileo11y.grafana.net` |
+| `FARO_SOURCEMAP_PROD_ANDROID_APP_ID` | **QuickPizza_Android** on prod |
+| `FARO_SOURCEMAP_PROD_RN_APP_ID` | **QuickPizza_ReactNative** on prod |
 
-**B. Vault** (read by `get-vault-secrets` in the Android job — add field `value` at
-the paths below; names must match the workflow mapping):
+Reusable workflows map those GitHub names to generic job env
+(`FARO_SOURCEMAP_DEV_APP_ID`, `FARO_SOURCEMAP_PROD_APP_ID`, and `DEV_APP_ID` /
+`PROD_APP_ID` in shell steps) so upload/build logic stays identical per app.
 
-| Vault env name in workflow | Suggested Vault path (field `value` = upload token) |
+Delete any legacy `FARO_SOURCEMAP_PRIMARY_*` / `FARO_SOURCEMAP_SECONDARY_*` variables
+after migrating to the names above.
+
+**B. Vault** (paths unchanged; the workflow maps them to dev/prod env names in the job):
+
+| Env var set by workflow | Vault path (field `value` = token with `sourcemaps:write`) |
 | --- | --- |
-| `FARO_SOURCEMAP_PRIMARY_API_KEY` | `faro_sourcemap_primary_api_key` |
-| `FARO_SOURCEMAP_SECONDARY_API_KEY` | `faro_sourcemap_secondary_api_key` |
+| `FARO_SOURCEMAP_DEV_API_KEY` | `faro_sourcemap_primary_api_key` |
+| `FARO_SOURCEMAP_PROD_API_KEY` | `faro_sourcemap_secondary_api_key` |
 
-Each pair (endpoint, app id, stack id, token) must match a **QuickPizza_Android**
-Frontend Observability registration on **that** stack; they need not match across
-primary vs secondary.
+Per stack, **endpoint** and **stack id** are shared; Android native and React
+Native each have their own **app id** on that stack.
+
+**Upload checklist:** Vault dev API key is required for dev `faro-cli` steps; prod
+key for prod steps. Set all `FARO_SOURCEMAP_PROD_*` variables when prod should
+receive maps. Until prod is ready, leave prod variables empty — dev release
+builds still run and dev uploads still apply when the dev API key is present.
 
 [JSON fields](DETAILS.md#destination-json) ·
 [Update endpoints or rotate tokens](DETAILS.md#update-an-endpoint-or-rotate-a-token)

@@ -1,0 +1,255 @@
+# QuickPizza_Android (OTLP) — Android emulator telemetry leg.
+name: Telemetry — Android native
+
+on:
+  workflow_call:
+    inputs:
+      run_handled_exception:
+        type: string
+        required: true
+      run_crash:
+        type: string
+        required: true
+
+env:
+  FLUTTER_CHANNEL: "stable"
+  TELEMETRY_PROFILE: dual-stack
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    environment: mobile-demo-telemetry
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      RUN_HANDLED_EXCEPTION_DIAGNOSTICS: ${{ inputs.run_handled_exception }}
+      RUN_CRASH_DIAGNOSTICS: ${{ inputs.run_crash }}
+      FARO_SOURCEMAP_DEV_ENDPOINT: ${{ vars.FARO_SOURCEMAP_DEV_ENDPOINT }}
+      FARO_SOURCEMAP_DEV_STACK_ID: ${{ vars.FARO_SOURCEMAP_DEV_STACK_ID }}
+      # GitHub vars use *_ANDROID_APP_ID; job env uses generic names in steps below.
+      FARO_SOURCEMAP_DEV_APP_ID: ${{ vars.FARO_SOURCEMAP_DEV_ANDROID_APP_ID }}
+      FARO_SOURCEMAP_PROD_ENDPOINT: ${{ vars.FARO_SOURCEMAP_PROD_ENDPOINT }}
+      FARO_SOURCEMAP_PROD_STACK_ID: ${{ vars.FARO_SOURCEMAP_PROD_STACK_ID }}
+      FARO_SOURCEMAP_PROD_APP_ID: ${{ vars.FARO_SOURCEMAP_PROD_ANDROID_APP_ID }}
+
+    steps:
+      - name: Get Vault secrets
+        uses: grafana/shared-workflows/actions/get-vault-secrets@5d7e361bc7e0a183cde8afe9899fb7b596d2659b # v1.2.0
+        with:
+          repo_secrets: |
+            OPENAI_API_KEY=openai_api_key:value
+            MOBILE_TELEMETRY_DESTINATIONS=mobile_telemetry_destinations:value
+
+      - name: Get optional symbol-upload secrets
+        uses: grafana/shared-workflows/actions/get-vault-secrets@a53fc80bc30b0a16a262520465db899fa3af08b7 # v1.3.2
+        with:
+          ignore_missing: true
+          repo_secrets: |
+            FARO_SOURCEMAP_DEV_API_KEY=faro_sourcemap_primary_api_key:value
+            FARO_SOURCEMAP_PROD_API_KEY=faro_sourcemap_secondary_api_key:value
+
+      - name: Checkout code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Start dual-stack forwarding
+        run: |
+          sudo apt-get update && sudo apt-get install -y build-essential libssl-dev libpcre2-dev
+          bash Mobiles/telemetry/install-tools.sh
+          python3 Mobiles/telemetry/ci.py android
+
+      - name: Free disk space for Android builds and emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          sudo apt-get clean
+          df -h
+
+      - name: Build QuickPizza backend image
+        run: docker build -t quickpizza-mobile-local:ci .
+
+      - name: Set up Java
+        uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+        with:
+          distribution: "zulu"
+          java-version: "17"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: ">=24.5.0"
+
+      - name: Create Android Native config.json for CI
+        working-directory: Mobiles/android
+        env:
+          OTLP_ENDPOINT: ${{ env.FARO_OTLP_URL_ANDROID }}
+        run: |
+          mkdir -p app/src/main/res/raw
+          cat > app/src/main/res/raw/config.json << EOF
+          {
+            "OTLP_ENDPOINT": "${OTLP_ENDPOINT}",
+            "OTLP_INSTANCE_ID": "",
+            "OTLP_API_KEY": "",
+            "BASE_URL": ""
+          }
+          EOF
+          echo "Created Android Native config.json (OTLP endpoint redacted)"
+
+      - name: Resolve Android Native demo app version
+        run: |
+          ANDROID_NATIVE_DEMO_BASE_VERSION="$(node .github/scripts/read-demo-app-base-version.mjs android-native)"
+          ANDROID_NATIVE_DEMO_APP_VERSION="$(node .github/scripts/resolve-demo-app-version.mjs "${ANDROID_NATIVE_DEMO_BASE_VERSION}")"
+          echo "ANDROID_NATIVE_DEMO_APP_VERSION=${ANDROID_NATIVE_DEMO_APP_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Build Android Native APK (release or debug)
+        working-directory: Mobiles/android
+        env:
+          DEV_ENDPOINT: ${{ env.FARO_SOURCEMAP_DEV_ENDPOINT }}
+          DEV_APP_ID: ${{ env.FARO_SOURCEMAP_DEV_APP_ID }}
+          DEV_STACK_ID: ${{ env.FARO_SOURCEMAP_DEV_STACK_ID }}
+        run: |
+          set -euo pipefail
+          unset FARO_SOURCEMAP_ENDPOINT FARO_SOURCEMAP_APP_ID FARO_SOURCEMAP_STACK_ID FARO_SOURCEMAP_API_KEY || true
+          if [ -n "${DEV_ENDPOINT:-}" ] && [ -n "${DEV_APP_ID:-}" ] && [ -n "${DEV_STACK_ID:-}" ]; then
+            ./gradlew :app:assembleRelease -PquickpizzaDemoVersionName="${ANDROID_NATIVE_DEMO_APP_VERSION}"
+            echo "ANDROID_NATIVE_STAGE_FROM=release" >> "$GITHUB_ENV"
+          else
+            ./gradlew :app:assembleDebug -PquickpizzaDemoVersionName="${ANDROID_NATIVE_DEMO_APP_VERSION}"
+            echo "ANDROID_NATIVE_STAGE_FROM=debug" >> "$GITHUB_ENV"
+          fi
+
+      - name: Upload Android symbols to dev stack (faro-cli)
+        if: ${{ env.ANDROID_NATIVE_STAGE_FROM == 'release' && env.FARO_SOURCEMAP_DEV_ENDPOINT != '' && env.FARO_SOURCEMAP_DEV_APP_ID != '' && env.FARO_SOURCEMAP_DEV_STACK_ID != '' && env.FARO_SOURCEMAP_DEV_API_KEY != '' }}
+        working-directory: Mobiles/android
+        env:
+          DEV_ENDPOINT: ${{ env.FARO_SOURCEMAP_DEV_ENDPOINT }}
+          DEV_APP_ID: ${{ env.FARO_SOURCEMAP_DEV_APP_ID }}
+          DEV_STACK_ID: ${{ env.FARO_SOURCEMAP_DEV_STACK_ID }}
+          DEV_API_KEY: ${{ env.FARO_SOURCEMAP_DEV_API_KEY }}
+        run: |
+          set -euo pipefail
+          npx --yes @grafana/faro-cli@latest android upload \
+            --mapping app/build/outputs/mapping/release/mapping.txt \
+            --native-symbols app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip \
+            --endpoint "${DEV_ENDPOINT}" \
+            --app-id "${DEV_APP_ID}" \
+            --stack-id "${DEV_STACK_ID}" \
+            --api-key "${DEV_API_KEY}" \
+            --application-id com.grafana.quickpizza.android \
+            --version-code 1 \
+            --version-name "${ANDROID_NATIVE_DEMO_APP_VERSION}" \
+            --verbose
+
+      - name: Upload Android symbols to prod stack (faro-cli)
+        if: ${{ env.ANDROID_NATIVE_STAGE_FROM == 'release' && env.FARO_SOURCEMAP_PROD_ENDPOINT != '' && env.FARO_SOURCEMAP_PROD_APP_ID != '' && env.FARO_SOURCEMAP_PROD_STACK_ID != '' && env.FARO_SOURCEMAP_PROD_API_KEY != '' }}
+        working-directory: Mobiles/android
+        env:
+          PROD_ENDPOINT: ${{ env.FARO_SOURCEMAP_PROD_ENDPOINT }}
+          PROD_APP_ID: ${{ env.FARO_SOURCEMAP_PROD_APP_ID }}
+          PROD_STACK_ID: ${{ env.FARO_SOURCEMAP_PROD_STACK_ID }}
+          PROD_API_KEY: ${{ env.FARO_SOURCEMAP_PROD_API_KEY }}
+        run: |
+          set -euo pipefail
+          npx --yes @grafana/faro-cli@latest android upload \
+            --mapping app/build/outputs/mapping/release/mapping.txt \
+            --native-symbols app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip \
+            --endpoint "${PROD_ENDPOINT}" \
+            --app-id "${PROD_APP_ID}" \
+            --stack-id "${PROD_STACK_ID}" \
+            --api-key "${PROD_API_KEY}" \
+            --application-id com.grafana.quickpizza.android \
+            --version-code 1 \
+            --version-name "${ANDROID_NATIVE_DEMO_APP_VERSION}" \
+            --verbose
+
+      - name: Stage APK for e2e
+        run: |
+          set -euo pipefail
+          mkdir -p apk/android-native
+          if [ "${ANDROID_NATIVE_STAGE_FROM}" = "release" ]; then
+            cp Mobiles/android/app/build/outputs/apk/release/app-release.apk apk/android-native/app-native.apk
+          else
+            cp Mobiles/android/app/build/outputs/apk/debug/app-debug.apk apk/android-native/app-native.apk
+          fi
+
+      - name: Start QuickPizza backend (Docker Compose)
+        env:
+          DEPLOYMENT_ENVIRONMENT: ci
+          ALLOY_FILE_NAME: cloud-dev.alloy
+          QUICKPIZZA_IMAGE: quickpizza-mobile-local:ci
+          QUICKPIZZA_OTEL_RECORD_BODIES: "true"
+        run: |
+          bash Mobiles/telemetry/backend-compose.sh up -d
+          for i in {1..60}; do
+            if curl -fsS "http://localhost:3333/ready" > /dev/null 2>&1; then exit 0; fi
+            sleep 2
+          done
+          bash Mobiles/telemetry/backend-compose.sh logs --no-color catalog config copy public-api recommendations ws grpc
+          exit 1
+
+      - name: Wait for backend Alloy
+        run: |
+          for i in {1..60}; do
+            if curl -fsS http://127.0.0.1:12345/-/ready >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install shared e2e report generator deps
+        working-directory: Mobiles/e2e/report-generator
+        run: npm ci --ignore-scripts
+
+      - name: Run Android emulator and e2e tests
+        timeout-minutes: 45
+        uses: reactivecircus/android-emulator-runner@b530d96654c385303d652368551fb075bc2f0b6b # v2.35.0
+        env:
+          OPENAI_API_KEY: ${{ env.OPENAI_API_KEY }}
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 2048M
+          disable-animations: true
+          disable-spellchecker: true
+          disk-size: 4096M
+          heap-size: 384M
+          emulator-boot-timeout: 300
+          emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics -camera-back none -camera-front none"
+          script: |
+            adb shell settings put global window_animation_scale 0 || true
+            adb shell settings put global transition_animation_scale 0 || true
+            adb shell settings put global animator_duration_scale 0 || true
+            bash .github/scripts/mobile-telemetry-android-e2e.sh android-native
+
+      - name: Finish telemetry export
+        run: |
+          sleep 30
+          python3 Mobiles/telemetry/telemetry.py status --run-dir Mobiles/telemetry/.runtime/ci
+
+      - name: Upload e2e test results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: e2e-test-results-android-native
+          path: Mobiles/e2e/results/
+          retention-days: 1
+          if-no-files-found: ignore
+
+      - name: Stop backend
+        if: always()
+        run: |
+          bash Mobiles/telemetry/backend-compose.sh drain || true
+          bash Mobiles/telemetry/backend-compose.sh down -v || true
+
+      - name: Stop dual-stack forwarding
+        if: always()
+        run: python3 Mobiles/telemetry/telemetry.py stop --run-dir Mobiles/telemetry/.runtime/ci
