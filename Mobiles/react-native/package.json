@@ -55,6 +55,7 @@
   },
   "resolutions": {
     "@grafana/faro-react-native": "1.5.0",
-    "@grafana/faro-react-native-tracing": "2.0.4"
+    "@grafana/faro-react-native-tracing": "2.0.4",
+    "tar": "8.0.0"
   }
 }
