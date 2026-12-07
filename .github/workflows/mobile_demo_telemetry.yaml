@@ -27,10 +27,8 @@ on:
       - "Mobiles/ios/**"
       - "compose.grafana-cloud.microservices.yaml"
 
-# Reusable telemetry workflows need OIDC for get-vault-secrets; caller must grant id-token.
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
