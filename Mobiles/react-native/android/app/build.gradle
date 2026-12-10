@@ -77,6 +77,9 @@ def enableProguardInReleaseBuilds = true
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+def quickPizzaDemoVersionName =
+        project.findProperty("quickpizzaDemoVersionName")?.toString()?.trim() ?: "1.0.0"
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -88,7 +91,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
-        versionName "1.0.0"
+        versionName quickPizzaDemoVersionName
         externalNativeBuild {
             cmake {
                 cppFlags "-std=c++17"
