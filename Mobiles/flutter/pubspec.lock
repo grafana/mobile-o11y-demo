@@ -165,18 +165,18 @@ packages:
     dependency: transitive
     description:
       name: dartastic_opentelemetry
-      sha256: e8bf3c1cff40199f5e9c679aeff7922b40c6f0ccd5d7a6c3567cd35be869c9b8
+      sha256: "35d9e6f69d3da6ab188103cdf2445f92b9c56e5bd1fd68e8d79ede23b1241d64"
       url: "https://pub.dev"
     source: hosted
-    version: "0.11.0"
+    version: "0.12.0"
   dartastic_opentelemetry_api:
     dependency: transitive
     description:
       name: dartastic_opentelemetry_api
-      sha256: "273aeef3d3aacdfd68acb73fa29c6ac38701c6a05fe578c0863bcb1c50bc7415"
+      sha256: "4e3958bd6b2e8440755ba9e63633a17b1ffb66224eb8086580857e7fab7dd494"
       url: "https://pub.dev"
     source: hosted
-    version: "0.11.0"
+    version: "0.12.0"
   dartypod:
     dependency: transitive
     description:
@@ -213,10 +213,10 @@ packages:
     dependency: "direct main"
     description:
       name: equatable
-      sha256: "3e0141505477fd8ad55d6eb4e7776d3fe8430be8e497ccb1521370c3f21a3e2b"
+      sha256: ea36e500cbf0ec18361deabca755434f73e42fe53c5130021c7e2d6b5ebe1702
       url: "https://pub.dev"
     source: hosted
-    version: "2.0.8"
+    version: "3.0.0"
   fake_async:
     dependency: transitive
     description:
@@ -229,10 +229,10 @@ packages:
     dependency: "direct main"
     description:
       name: faro
-      sha256: f103c35b4b7b76ca668fed5442d8bd819589dc10077642286fc355da2b41db63
+      sha256: "7a0f2b301a88870eafb7e09a870e3432a04206361ff66f4c8e5895ae34eb3a44"
       url: "https://pub.dev"
     source: hosted
-    version: "0.17.0"
+    version: "0.20.0"
   ffi:
     dependency: transitive
     description:

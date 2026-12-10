@@ -10,7 +10,7 @@ package.relative_path = '../grafana-opentelemetry-ios'
 project.root_object.package_references << package
 sdk = project.new(Xcodeproj::Project::Object::XCRemoteSwiftPackageReference)
 sdk.repositoryURL = 'https://github.com/open-telemetry/opentelemetry-swift.git'
-sdk.requirement = { 'kind' => 'revision', 'revision' => 'ce0b249467c3d28f6340e6e26ff12ee20a8bfe8a' }
+sdk.requirement = { 'kind' => 'exactVersion', 'version' => '3.0.0' }
 project.root_object.package_references << sdk
 %w[GrafanaOpenTelemetryIOS Sessions].each do |name|
   product = project.new(Xcodeproj::Project::Object::XCSwiftPackageProductDependency)

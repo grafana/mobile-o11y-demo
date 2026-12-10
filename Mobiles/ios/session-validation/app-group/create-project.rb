@@ -12,7 +12,7 @@ abort 'Invalid App Group identifier' unless group.match?(/\Agroup\.[a-zA-Z0-9-]+
 project = Xcodeproj::Project.new(File.join(output, 'Session99Groups.xcodeproj'))
 sdk = project.new(Xcodeproj::Project::Object::XCRemoteSwiftPackageReference)
 sdk.repositoryURL = 'https://github.com/open-telemetry/opentelemetry-swift.git'
-sdk.requirement = { 'kind' => 'revision', 'revision' => 'ce0b249467c3d28f6340e6e26ff12ee20a8bfe8a' }
+sdk.requirement = { 'kind' => 'exactVersion', 'version' => '3.0.0' }
 project.root_object.package_references << sdk
 
 host = project.new_target(:application, 'Session99Groups', :ios, '15.0')

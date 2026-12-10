@@ -303,7 +303,7 @@ try {
     }
   }
   assert.equal(requests.length, simulator ? 14 : 6);
-  const result = {run, binary, sdk: 'ce0b249467c3d28f6340e6e26ff12ee20a8bfe8a',
+  const result = {run, binary, sdk: '3.0.0',
     binarySHA256: createHash('sha256').update(readFileSync(simulator ? path.join(binary, 'Session99Probe') : binary)).digest('hex'),
     bufferedTermination: 'SIGKILL after explicit flush while collector returns 503',
     processes: index, simulator: simulator || null, faro, failedUploads, requests, records: records(), status: 'passed'};

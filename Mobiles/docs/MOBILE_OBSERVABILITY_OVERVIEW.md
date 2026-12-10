@@ -54,23 +54,28 @@ expected signal shapes, not guaranteed delivery.
   `core/o11y/faro/faro_init.dart`, which sends `app_name=QuickPizza_Flutter`
   with `enableCrashReporting: true`. The app root is wrapped in
   `FaroAssetTracking` and `FaroUserInteractionWidget`.
-- **View names:** go_router paths such as `/`, `/about`, `/debug`, and
-  `/debug/config`. The root and shell navigators both register
-  `FaroNavigationObserver` (plus `DemoRumNavigatorObserver`), so tabs and
-  full-screen routes are named the same way.
+- **View names:** go_router route patterns such as `/`, `/about`, `/debug`,
+  and `/debug/config`. A `FaroRouterTracker` on the router records every router
+  page, including tab switches. The `FaroNavigationObserver`s on the root and
+  shell navigators (next to `DemoRumNavigatorObserver`) record only dialogs and
+  `Navigator.push` routes, so each change is reported once.
 
 | Signal kind | Examples | Source |
 | --- | --- | --- |
-| `event` | `faro.tracing.fetch` (HTTP auto), `user_interaction`, `view_changed`, `app_lifecycle_changed`, `session_start`, `faro.user.action`, `pizza_requested`, `pizza_received`, `pizza_rated`, `login_screen_opened`, `user_logged_out` | mostly auto; `pizza_*` and `login_*` are manual via `core/o11y/events/o11y_events.dart` |
+| `event` | `faro.tracing.fetch` (HTTP auto), `user_interaction`, `view_changed`, `app_lifecycle_changed`, `app.cpu_usage`, `app.memory`, `session_start`, `faro.user.action`, `pizza_requested`, `pizza_received`, `pizza_rated`, `login_screen_opened`, `user_logged_out` | mostly auto; `pizza_*` and `login_*` are manual via `core/o11y/events/o11y_events.dart` |
 | `log` | severity `debug` / `warn` / `error` | manual via `core/o11y/loggers/o11y_logger.dart` (`CompositeO11yLogger` → console, Faro and DemoRum loggers) |
 | `exception` | type `API`, `UI`, `flutter_error`, `crash` (native, next launch) | manual via `core/o11y/errors/o11y_errors.dart` + Faro's global Flutter error handler installed by `faro.runApp` |
-| `measurement` | `app_memory`, `app_cpu_usage`, `app_refresh_rate`, `app_frames_rate`, `app_frozen_frame`, `app_startup`, `anr` (Android only), plus app-specific `pizza.rating` and `api.request.duration` | vitals auto from Faro; app-specific via `core/o11y/metrics/o11y_metrics.dart` |
+| `measurement` | `app_refresh_rate`, `app_frames_rate`, `app_frozen_frame`, `app_startup`, `anr` (Android only), plus app-specific `pizza.rating` and `api.request.duration` | vitals auto from Faro; app-specific via `core/o11y/metrics/o11y_metrics.dart` |
 
 Every signal carries `app_name`, `app_version`, `app_environment=production`,
 `sdk_name`, `sdk_version`, `session_id`, `user_id` / `user_username` (while
 logged in), and a
 `session_attr_*` block (Dart version, device brand/manufacturer/model/id,
-`device_is_physical`, OS).
+`device_is_physical`, OS), plus the battery, power, thermal and network state
+at capture time (`device_battery_level`, `device_is_charging`,
+`device_low_power_mode`, `device_thermal_state`, `network_connection_type`,
+`network_carrier_name`). Batches are saved to disk before sending
+(`offlineStorage`) and retried across restarts.
 
 Manual business spans come from
 [`o11y_traces.dart`](../flutter/lib/core/o11y/traces/o11y_traces.dart); Faro
@@ -86,20 +91,22 @@ sends them on the next launch (on Android this needs API 30+).
 
 | Signal kind | Examples | Source |
 | --- | --- | --- |
-| `event` | `faro.tracing.fetch` + `faro.tracing.xml-http-request` (HTTP auto via dual fetch+XHR interception), `view_changed`, `faro.user.action`, `app_lifecycle_changed`, `session_start`, `faro_initialized` (manual, `bootstrap.ts`), `pizza_requested` / `pizza_received` / `pizza_rated`, `login_screen_opened`, `user_logged_out`, `debug_custom_event` | mostly auto; pizza/login/debug events are manual via `src/core/o11y/o11yEvents.ts` |
+| `event` | `faro.tracing.fetch` + `faro.tracing.xml-http-request` (HTTP auto via dual fetch+XHR interception), `view_changed`, `faro.user.action`, `app_lifecycle_changed`, `app.cpu_usage`, `app.memory`, `session_start`, `faro_initialized` (manual, `bootstrap.ts`), `pizza_requested` / `pizza_received` / `pizza_rated`, `login_screen_opened`, `user_logged_out`, `debug_custom_event` | mostly auto; pizza/login/debug events are manual via `src/core/o11y/o11yEvents.ts` |
 | `log` | severity `debug` / `info` / `warn` / `error` | manual via `src/core/o11y/o11yLogs.ts`, plus console capture from Faro |
 | `exception` | type `crash` (native, e.g. `CRASH_NATIVE: Application crash (Native), status: 11`), `Error`, `PizzaRecommendationError`, `HandledDebugException` | crash auto via Faro CrashKit (Android: API 30+); uncaught JS errors auto; others manual via `src/core/o11y/o11yErrors.ts` |
-| `measurement` | `app_memory`, `app_cpu_usage`, `app_frames_rate`, `app_frozen_frame`, `app_startup`, `anr` (Android only, `anrTracking`), plus app-specific `pizza.recommendation` (`pizza_id`, `calories`, `vegetarian` 0/1) and `pizza.rating` (`pizza_id`, `stars`) | auto, plus custom via `src/core/o11y/o11yMetrics.ts` |
+| `measurement` | `app_frames_rate`, `app_frozen_frame`, `app_startup`, `anr` (Android only, `anrTracking`), plus app-specific `pizza.recommendation` (`pizza_id`, `calories`, `vegetarian` 0/1) and `pizza.rating` (`pizza_id`, `stars`) | auto, plus custom via `src/core/o11y/o11yMetrics.ts` |
 
-Attributes are like Flutter's plus `device_battery_level`,
-`device_is_charging`, `device_carrier`, `device_memory_total`,
-`device_memory_used`, `device_type`, and `react_native_version`.
+Attributes are like Flutter's, including the battery, power, thermal and
+network state. A crash reported on the next launch carries the Android exit
+reason (`context_reason`, `context_importance`, `context_pid`). Telemetry the
+collector does not accept (offline, timeout, 408/429/5xx) is stored by the
+offline transport and sent at the next start or foreground.
 `app_environment` is `development` in debug builds and `production` in release
 builds. `pizza.recommendation` is a React Native-only custom measurement.
 
 ### iOS native (OpenTelemetry Swift)
 
-- **SDK:** `opentelemetry-swift`; revision pinned in the package's
+- **SDK:** `opentelemetry-swift`; version pinned in the package's
   [`Package.swift`](../ios/grafana-opentelemetry-ios/Package.swift) (the app's `Package.resolved` records it)
 - **Init:** `Mobiles/ios/QuickPizzaIos/Bootstrap.swift` →
   `Core/O11y/OTelService.swift` → `GrafanaOtel.initialize(...)` from the local
@@ -109,19 +116,19 @@ builds. `pizza.recommendation` is a React Native-only custom measurement.
 
 | Signal | Examples | Source |
 | --- | --- | --- |
-| Spans (Tempo) | `GET` / `POST` (auto, `URLSessionInstrumentation`, stable HTTP conventions), `pizza.get_recommendation` / `auth.login` / `pizza.rate` (manual), `MXMetricPayload` (auto, MetricKit pre-aggregated 24h payloads) | manual via `Core/O11y/Tracer.swift`; HTTP auto via `URLSessionInstrumentation`; MetricKit auto via `MetricKitInstrumentation` |
+| Spans (Tempo) | `GET` / `POST` (auto, `URLSessionInstrumentation`, stable HTTP conventions), `app.start` / `app.resume` with launch-phase child spans (auto, `MincoreLaunchInstrumentation`), `pizza.get_recommendation` / `auth.login` / `pizza.rate` (manual), `MXMetricPayload` (auto, MetricKit pre-aggregated 24h payloads) | manual via `Core/O11y/Tracer.swift`; HTTP auto via `URLSessionInstrumentation`; MetricKit auto via `MetricKitInstrumentation` |
 | Logs (Loki) | severity `INFO` / `DEBUG` / `WARN` / `ERROR`; `event_name=app.screen.view` (manual screen-view tracking), `session.start` / `session.end` (auto from Sessions instrumentation), `event_name=exception` for `logger.exception(...)`, MetricKit `metrickit.diagnostic.*` for crashes/hangs/CPU/disk-write exceptions | manual app logger + auto SDK |
 | Metrics | None. No `MeterProvider` is configured; MetricKit performance data arrives as spans. | — |
 
 Resource attributes: `service.name`, `service.namespace`, `service.version`,
 `service.build`, `deployment.environment.name`, `os.name`, `os.version`,
-`os.description`, `device.id`, `device.model.identifier` (e.g. `iPhone16,1`),
+`os.description`, `device.id`, `app.installation.id`, `device.model.identifier` (e.g. `iPhone16,1`),
 and `telemetry.sdk.{language, name, version}`. The session sampler and log
 processor add `session.id` and, when available, `session.previous_id` to each
 span and log record.
 
-iOS does **not** auto-emit screen events, lifecycle spans, `app.jank`, or
-`device.crash`. The app emits `app.screen.view` manually through a
+iOS does **not** auto-emit screen events, `app.jank`, or `device.crash`.
+Launch and resume timing comes as `app.start` / `app.resume` spans. The app emits `app.screen.view` manually through a
 `.trackScreenView()` view modifier.
 
 The package buffers spans and logs to disk and retries across relaunch; see
@@ -189,7 +196,7 @@ replays `ApplicationExitInfo` on the next launch on Android 11+.
 | Signal model | Four Loki kinds: `event`, `log`, `measurement`, `exception`; traces go to Tempo | Spans (Tempo) + log records (Loki) |
 | Auto HTTP | Faro HTTP instrumentation (fetch/XHR on RN, `HttpOverrides` on Flutter) emits HTTP events and tracing data, correlated by trace/span IDs | Native HTTP client wrappers emit OTel spans |
 | Auto user actions | `event_name=faro.user.action` | None |
-| Auto perf metrics | `app_memory`, `app_cpu_usage`, `app_refresh_rate`, `app_frames_rate`, `app_frozen_frame`, `app_startup` | None on iOS; `app.jank` events on Android |
+| Auto perf metrics | `app.cpu_usage` and `app.memory` events; `app_refresh_rate`, `app_frames_rate`, `app_frozen_frame`, `app_startup` measurements | `app.start` / `app.resume` spans on iOS; `app.jank` events on Android |
 | Crashes | Native crash → `kind=exception, type=crash` on next launch (Android: API 30+) | iOS: MetricKit diagnostics; Android: SDK JVM crash reporting plus demo-owned native crash replay |
 | Where to view | Frontend Observability plugin | Same (the collector adds the app labels). Legacy gateway data: [Mobile OTel RUM dashboard](./MOBILE_OTEL_RUM_DASHBOARD.md) |
 | User context | `user_id` / `user_username` while a user is set | Not on every signal yet; see [M-001](./OTEL_MOBILE_MATURITY.md#m-001--no-first-class-user-context-enduserid-on-mobile-sdks) / [#48](https://github.com/grafana/mobile-o11y-demo/issues/48) |

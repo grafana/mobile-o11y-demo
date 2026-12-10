@@ -145,7 +145,9 @@ export async function initFaro(): Promise<void> {
       : InternalLoggerLevel.ERROR,
 
     enableTransports: {
-      offline: false, // Disable offline storage to avoid storage delays
+      // Stores telemetry the collector did not accept (offline, timeout, 408/429/5xx) in
+      // AsyncStorage and sends it at the next start or foreground. Live sends are not delayed.
+      offline: true,
       console: false, // Disable console transport - it logs every item which is slow
     },
 

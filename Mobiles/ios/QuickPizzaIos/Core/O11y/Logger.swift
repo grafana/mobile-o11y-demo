@@ -129,7 +129,9 @@ final class OtelLogger: Logging {
         var attrs = attributes
         if let error {
             attrs[SemanticConventions.Error.type.rawValue] = String(describing: type(of: error))
-            attrs[SemanticConventions.Error.message.rawValue] = error.localizedDescription
+            // opentelemetry-swift 3.0.0 no longer generates a constant for `error.message`;
+            // the literal keeps the exported key unchanged.
+            attrs["error.message"] = error.localizedDescription
         }
         let fullMessage = error != nil ? "\(message): \(error!.localizedDescription)" : message
         emitLog(fullMessage, severity: .error, attributes: attrs)

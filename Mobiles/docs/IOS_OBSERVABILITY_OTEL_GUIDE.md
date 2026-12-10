@@ -26,7 +26,7 @@ Key files, under `Mobiles/ios/QuickPizzaIos/`:
 
 | Signal | What is emitted |
 | --- | --- |
-| **Spans** | Auto: `URLSession` calls, except to the collector host and port. Manual: `auth.login`, `pizza.get_recommendation`, `pizza.rate`. MetricKit: `MXMetricPayload` spans (Apple's daily aggregated CPU, memory, hang and hitch data). |
+| **Spans** | Auto: `URLSession` calls, except to the collector host and port; `app.start` (one per process: `cold`, `warm` or `prewarmed`, with `pre_init`, `app_init`, `render` and `scene_setup` child spans) and `app.resume` from `MincoreLaunchInstrumentation`. Manual: `auth.login`, `pizza.get_recommendation`, `pizza.rate`. MetricKit: `MXMetricPayload` spans (Apple's daily aggregated CPU, memory, hang and hitch data). |
 | **Logs** | Auto: `session.start` / `session.end`; MetricKit `metrickit.diagnostic.{crash,hang,cpu_exception,disk_write_exception}` (plus `app_launch` where the OS supplies it). Manual: app logs at debug/info/warning/error, exceptions (`event_name=exception`), screen views (`event_name=app.screen.view`). |
 | **Metrics** | None. No `MeterProvider` is registered, because Faro OTLP ingest does not accept metrics. MetricKit performance data arrives as spans. |
 
@@ -145,7 +145,7 @@ Use the package rather than wiring upstream pieces yourself. It is unpublished, 
 Swift package (Xcode: **File → Add Package Dependencies… → Add Local…**, pick
 `Mobiles/ios/grafana-opentelemetry-ios`) and link the `GrafanaOpenTelemetryIOS` product. To import
 `OpenTelemetryApi` / `OpenTelemetrySdk` yourself, also add `opentelemetry-swift` at the package's
-pinned revision, as QuickPizza does. The
+pinned version, as QuickPizza does. The
 [package README](../ios/grafana-opentelemetry-ios/README.md#usage) has the initialization sample,
 requirements and rules.
 

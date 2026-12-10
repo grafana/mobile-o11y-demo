@@ -54,15 +54,22 @@ public struct GrafanaOtelInstrumentationOptions: Sendable, Equatable {
   public var sessionEvents: Bool
   /// MetricKit crash, hang and performance diagnostics. iOS only; ignored on other platforms.
   public var metricKitDiagnostics: Bool
+  /// `app.start` and `app.resume` spans from the upstream `MincoreLaunchInstrumentation`, with
+  /// cold, warm and prewarmed launch types and a child span per launch phase. The launch is only
+  /// recorded when ``GrafanaOtel`` is initialized before the app first becomes active. The library
+  /// samples the app's code pages before `main()` whenever it is linked, also when this is off.
+  public var appLaunch: Bool
 
   public init(
     urlSession: Bool = true,
     sessionEvents: Bool = true,
-    metricKitDiagnostics: Bool = true
+    metricKitDiagnostics: Bool = true,
+    appLaunch: Bool = true
   ) {
     self.urlSession = urlSession
     self.sessionEvents = sessionEvents
     self.metricKitDiagnostics = metricKitDiagnostics
+    self.appLaunch = appLaunch
   }
 
   public static let `default` = GrafanaOtelInstrumentationOptions()

@@ -42,10 +42,6 @@ Future<void> startFaro({
   final apiKey = extractTokenFromCollectorUrl(faroCollectorUrl);
   final faro = container.read(faroProvider);
 
-  faro.transports.add(
-    OfflineTransport(maxCacheDuration: const Duration(days: 3)),
-  );
-
   await faro.runApp(
     optionsConfiguration: FaroConfig(
       appName: 'QuickPizza_Flutter',
@@ -78,6 +74,13 @@ Future<void> startFaro({
       refreshRateVitals: true,
       fetchVitalsInterval: const Duration(seconds: 30),
       enableCrashReporting: true,
+      // Saves each batch to disk before sending it and retries temporary
+      // failures across restarts, so telemetry recorded offline or just
+      // before the app is killed still arrives. Values are the SDK defaults.
+      offlineStorage: const OfflineStorageConfig(
+        enabled: true,
+        maxAge: Duration(days: 3),
+      ),
     ),
     appRunner: appRunner,
   );

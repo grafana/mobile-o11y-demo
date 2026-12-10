@@ -116,7 +116,7 @@ Gotchas worth knowing before changing mobile code or docs:
 - **Native apps without `OTLP_ENDPOINT`** run, but OpenTelemetry is not initialized. `OTLP_INSTANCE_ID` / `OTLP_API_KEY` are only for the legacy OTLP gateway, which keeps data as raw OTel in Tempo + Loki (invisible to the Frontend Observability plugin).
 - **Faro OTLP ingest** accepts traces and logs only (metrics are disabled in both native apps) and requires `session.id` on every signal.
 - **Flutter also runs "DemoRum"**, a made-up no-op second RUM SDK that shows two SDKs coexisting. It is intentional, not something to clean up. See `Mobiles/flutter/README.md`.
-- **iOS** emits no automatic screen or lifecycle events; `app.screen.view` is manual, and crashes/hangs come from MetricKit (delayed, OS-controlled).
+- **iOS** emits no automatic screen events; `app.screen.view` is manual. Launch and resume timing comes as `app.start` / `app.resume` spans (`MincoreLaunchInstrumentation`), and crashes/hangs come from MetricKit (delayed, OS-controlled).
 - **Android** emits no `screen.view` event. Screens appear as `screen.name` on spans (always `MainActivity`) and as Compose `app.navigation.complete` events; the collector derives Faro `view_changed` from both.
 - **JDK:** native Android uses Android Studio's bundled JDK; Flutter and React Native Android need JDK 17.
 - **Versions:** don't restate SDK versions here. They are pinned in `pubspec.yaml`, `package.json`, `Package.resolved` and `libs.versions.toml`.

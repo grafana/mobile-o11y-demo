@@ -137,11 +137,17 @@ await startDemoRum(appRunner: () async {
   collector URL, so you set only the URL; `enableCrashReporting: true` (native
   crashes are sent on the next launch; on Android this needs API 30+); `sampling: SamplingRate(...)`, from
   Debug → Config (default `1.0`); CPU, memory, refresh-rate and ANR vitals.
-- **Offline:** an `OfflineTransport` caches signals for up to 3 days and sends
-  them when the device is back online.
+- **Offline:** `offlineStorage` saves each batch to disk before sending it and
+  retries failed sends across restarts, for up to 3 days.
+- **Device state:** every signal carries battery, power, thermal and network
+  state (`meta.device`, `meta.network`). The SDK collects them by default and
+  adds `READ_BASIC_PHONE_STATE` (install-time, no prompt) on Android.
 - **Widgets and routes:** `wrapWithFaro` adds `FaroAssetTracking` and
-  `FaroUserInteractionWidget`. The router registers `FaroNavigationObserver` on
-  the root and shell navigators.
+  `FaroUserInteractionWidget`. `appRouterProvider` attaches a
+  `FaroRouterTracker` to the `GoRouter`, which records every router page,
+  including shell tab switches. The `FaroNavigationObserver`s on the root and
+  shell navigators leave router pages to the tracker and record dialogs and
+  `Navigator.push` routes.
 
 ## A second RUM SDK next to Faro (DemoRum)
 

@@ -23,11 +23,11 @@ let package = Package(
     )
   ],
   dependencies: [
-    // Local #99 validation pin: merged #1218, not a released SDK dependency.
-    // Core products now live in the consolidated Swift repository.
+    // 3.0.0 consolidates the API and SDK back into this repository. No package traits are enabled:
+    // every product below is trait-free, so gRPC, NIO and KSCrash stay out of resolution.
     .package(
       url: "https://github.com/open-telemetry/opentelemetry-swift.git",
-      revision: "ce0b249467c3d28f6340e6e26ff12ee20a8bfe8a"
+      exact: "3.0.0"
     )
   ],
   targets: [
@@ -41,7 +41,8 @@ let package = Package(
         .product(name: "ResourceExtension", package: "opentelemetry-swift"),
         .product(name: "Sessions", package: "opentelemetry-swift"),
         .product(name: "URLSessionInstrumentation", package: "opentelemetry-swift"),
-        .product(name: "MetricKitInstrumentation", package: "opentelemetry-swift")
+        .product(name: "MetricKitInstrumentation", package: "opentelemetry-swift"),
+        .product(name: "MincoreLaunchInstrumentation", package: "opentelemetry-swift")
       ]
     ),
     .testTarget(

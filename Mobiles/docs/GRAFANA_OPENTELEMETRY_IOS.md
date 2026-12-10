@@ -92,7 +92,7 @@ The other load-bearing guide requirements were already met.
 The Frontend Observability app page generates native iOS setup code. The package agrees on every
 substantive point except three deliberate differences:
 
-- **Dependency pin.** The package tracks a specific upstream revision (see package README), not the
+- **Dependency pin.** The package pins an exact upstream version (see package README), not the
   version the app page names.
 - **Trace-context propagation.** The app page leaves `shouldInjectTracingHeaders` at its default
   (inject everywhere). The package requires an explicit `firstPartyHosts`.
