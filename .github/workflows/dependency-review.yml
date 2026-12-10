@@ -42,7 +42,8 @@ jobs:
           # concurrent-ruby is MIT on RubyGems; GitHub reports "MIT AND Ruby". It is
           # iOS build tooling (CocoaPods) for the React Native app and never ships.
           # Dart SDK test packages are BSD-3-Clause; GitHub reports lowercase
-          # bsd-3-clause or none. Apple Swift packages are Apache-2.0, but GitHub
+          # bsd-3-clause or none. equatable is MIT; GitHub reports lowercase mit.
+          # Apple Swift packages and opentelemetry-swift are Apache-2.0, but GitHub
           # reports no license for Package.resolved pins.
           allow-dependencies-licenses: >-
             pkg:gem/concurrent-ruby,
@@ -50,6 +51,7 @@ jobs:
             pkg:pub/faro,
             pkg:pub/dartastic_opentelemetry,
             pkg:pub/dartastic_opentelemetry_api,
+            pkg:pub/equatable,
             pkg:golang/golang.org/x/crypto,
             pkg:golang/golang.org/x/net,
             pkg:golang/golang.org/x/sys,
@@ -66,4 +68,6 @@ jobs:
             pkg:swift/github.com/apple/swift-certificates,
             pkg:swift/github.com/apple/swift-crypto,
             pkg:swift/github.com/apple/swift-nio-extras,
-            pkg:swift/github.com/apple/swift-nio-http2
+            pkg:swift/github.com/apple/swift-nio-http2,
+            pkg:swift/github.com/apple/swift-protobuf,
+            pkg:swift/github.com/open-telemetry/opentelemetry-swift
