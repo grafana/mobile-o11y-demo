@@ -65,7 +65,7 @@ expected signal shapes, not guaranteed delivery.
 | `event` | `faro.tracing.fetch` (HTTP auto), `user_interaction`, `view_changed`, `app_lifecycle_changed`, `app.cpu_usage`, `app.memory`, `session_start`, `faro.user.action`, `pizza_requested`, `pizza_received`, `pizza_rated`, `login_screen_opened`, `user_logged_out` | mostly auto; `pizza_*` and `login_*` are manual via `core/o11y/events/o11y_events.dart` |
 | `log` | severity `debug` / `warn` / `error` | manual via `core/o11y/loggers/o11y_logger.dart` (`CompositeO11yLogger` → console, Faro and DemoRum loggers) |
 | `exception` | type `API`, `UI`, `flutter_error`, `crash` (native, next launch) | manual via `core/o11y/errors/o11y_errors.dart` + Faro's global Flutter error handler installed by `faro.runApp` |
-| `measurement` | `app_refresh_rate`, `app_frames_rate`, `app_frozen_frame`, `app_startup`, `anr` (Android only), plus app-specific `pizza.rating` and `api.request.duration` | vitals auto from Faro; app-specific via `core/o11y/metrics/o11y_metrics.dart` |
+| `measurement` | `app_frames_rate`, `app_frozen_frame`, `app_startup`, `anr` (Android only), plus app-specific `pizza.rating` and `api.request.duration` | vitals auto from Faro; app-specific via `core/o11y/metrics/o11y_metrics.dart` |
 
 Every signal carries `app_name`, `app_version`, `app_environment=production`,
 `sdk_name`, `sdk_version`, `session_id`, `user_id` / `user_username` (while
@@ -196,7 +196,7 @@ replays `ApplicationExitInfo` on the next launch on Android 11+.
 | Signal model | Four Loki kinds: `event`, `log`, `measurement`, `exception`; traces go to Tempo | Spans (Tempo) + log records (Loki) |
 | Auto HTTP | Faro HTTP instrumentation (fetch/XHR on RN, `HttpOverrides` on Flutter) emits HTTP events and tracing data, correlated by trace/span IDs | Native HTTP client wrappers emit OTel spans |
 | Auto user actions | `event_name=faro.user.action` | None |
-| Auto perf metrics | `app.cpu_usage` and `app.memory` events; `app_refresh_rate`, `app_frames_rate`, `app_frozen_frame`, `app_startup` measurements | `app.start` / `app.resume` spans on iOS; `app.jank` events on Android |
+| Auto perf metrics | `app.cpu_usage` and `app.memory` events; `app_frames_rate`, `app_frozen_frame`, `app_startup` measurements | `app.start` / `app.resume` spans on iOS; `app.jank` events on Android |
 | Crashes | Native crash → `kind=exception, type=crash` on next launch (Android: API 30+) | iOS: MetricKit diagnostics; Android: SDK JVM crash reporting plus demo-owned native crash replay |
 | Where to view | Frontend Observability plugin | Same (the collector adds the app labels). Legacy gateway data: [Mobile OTel RUM dashboard](./MOBILE_OTEL_RUM_DASHBOARD.md) |
 | User context | `user_id` / `user_username` while a user is set | Not on every signal yet; see [M-001](./OTEL_MOBILE_MATURITY.md#m-001--no-first-class-user-context-enduserid-on-mobile-sdks) / [#48](https://github.com/grafana/mobile-o11y-demo/issues/48) |
