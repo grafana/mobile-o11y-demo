@@ -120,7 +120,8 @@ Build-time values go through `Scripts/generate-config.sh` into
 ## What the app emits
 
 Manual spans (`auth.login`, `pizza.get_recommendation`, `pizza.rate`), automatic `URLSession`
-HTTP spans, session events, app and exception logs, screen views, and MetricKit diagnostics.
+HTTP spans, `app.start` / `app.resume` launch spans, session events, app and exception logs, screen
+views, and MetricKit diagnostics.
 Startup goes through the local [`grafana-opentelemetry-ios`](grafana-opentelemetry-ios/README.md)
 package. The in-app **Debug** tab injects backend errors and latency, sends test logs and
 exceptions, and triggers crashes.

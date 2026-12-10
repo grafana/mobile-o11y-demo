@@ -226,7 +226,9 @@ private func configuration() throws -> GrafanaOtelConfiguration {
   try GrafanaOtelConfiguration(
     otlpEndpoint: URL(string: "http://127.0.0.1:1")!, firstPartyHosts: [],
     diskBuffering: .disabled,
-    instrumentation: .init(urlSession: false, sessionEvents: false, metricKitDiagnostics: false)
+    instrumentation: .init(
+      urlSession: false, sessionEvents: false, metricKitDiagnostics: false, appLaunch: false
+    )
   )
 }
 

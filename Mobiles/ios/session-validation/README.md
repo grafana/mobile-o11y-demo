@@ -8,12 +8,14 @@ under test is described in the package README,
 
 ## Version boundary
 
-The Grafana package and QuickPizza pin consolidated OpenTelemetry Swift
-[`ce0b2494`](https://github.com/open-telemetry/opentelemetry-swift/commit/ce0b249467c3d28f6340e6e26ff12ee20a8bfe8a),
-the merged #1218 commit (includes #1184, #1185, #1222; no separate Swift Core dependency). It is an
-unreleased commit. It requires Swift tools 6.2 and iOS 15; don't ship it without agreeing that
-adoption boundary and repeating release validation. The emitted SDK version still says `2.6.0`;
-the resolved commit identifies what was tested.
+The Grafana package, QuickPizza and this harness pin OpenTelemetry Swift `3.0.0` (a GitHub
+pre-release; no separate Swift Core dependency). It requires Swift tools 6.2 and iOS 15.
+
+The evidence below was recorded on the earlier pin,
+[`ce0b2494`](https://github.com/open-telemetry/opentelemetry-swift/commit/ce0b249467c3d28f6340e6e26ff12ee20a8bfe8a)
+(the merged #1218 commit, which reported itself as `2.6.0`). `3.0.0` contains that commit. On
+`3.0.0`, only the probe build and the 104 package tests on macOS were rerun; repeat the runs below
+before relying on them for `3.0.0`.
 
 ## Evidence summary
 

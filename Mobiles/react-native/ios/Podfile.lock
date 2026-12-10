@@ -1,5 +1,5 @@
 PODS:
-  - FaroReactNative (1.5.0):
+  - FaroReactNative (2.1.0):
     - PLCrashReporter (~> 1.11)
     - React-Core
   - FBLazyVector (0.84.1)
@@ -2180,7 +2180,7 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native/ReactCommon/yoga"
 
 SPEC CHECKSUMS:
-  FaroReactNative: 4f17be64142e6131f7215829027b77664a0bfbcd
+  FaroReactNative: 0d55b42b61dc531255a20f4b0c0c90d08d851d3e
   FBLazyVector: e97c19a5a442429d1988f182a1940fb08df514da
   hermes-engine: af26a2fc195f459f1524c41bc6da855e0eafa8ae
   PLCrashReporter: db59ef96fa3d25f3650040d02ec2798cffee75f2

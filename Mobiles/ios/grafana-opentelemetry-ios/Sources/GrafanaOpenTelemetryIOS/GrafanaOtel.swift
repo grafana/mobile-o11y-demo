@@ -1,4 +1,5 @@
 import Foundation
+import MincoreLaunchInstrumentation
 import OpenTelemetryApi
 import OpenTelemetryProtocolExporterHttp
 import OpenTelemetrySdk
@@ -236,6 +237,11 @@ public enum GrafanaOtel {
         retained.append(metricKit)
       }
     #endif
+    if configuration.instrumentation.appLaunch {
+      // Process-wide and idempotent, so there is nothing to retain. Each span resolves the tracer
+      // provider when the app becomes active, which is the one registered above.
+      MincoreLaunchInstrumentation.install()
+    }
 
     // Read here rather than per redirect, and after the providers are registered, so the redirect
     // policy covers whatever propagators the caller installed before initializing.

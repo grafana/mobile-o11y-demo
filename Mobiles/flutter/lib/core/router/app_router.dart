@@ -22,9 +22,32 @@ abstract class AppRoutes {
   static const profile = '/profile';
 }
 
-/// Provider for the GoRouter instance
+/// Provider for the GoRouter instance.
+///
+/// [FaroRouterTracker] listens to the router delegate and records one
+/// `view_changed` per visible router page, including switches between shell
+/// tabs. The [FaroNavigationObserver]s from [_createNavigationObservers] then
+/// leave router pages to the tracker and only record dialogs, bottom sheets
+/// and `Navigator.push` routes, so no change is reported twice. The tracker
+/// is created when the app first reads this provider, after `Faro.runApp`
+/// has initialized Faro, and is disposed before the router.
 final appRouterProvider = Provider<GoRouter>((ref) {
-  return createAppRouter();
+  final router = createAppRouter();
+  final tracker = FaroRouterTracker(
+    routeChanges: router.routerDelegate,
+    viewNameExtractor: () {
+      // The initial route may not be resolved yet.
+      if (router.routerDelegate.currentConfiguration.isEmpty) return null;
+      // Route patterns such as `/debug/config`: the same names the custom
+      // pages below already use, so views keep one naming style.
+      return router.state.fullPath;
+    },
+  );
+  ref.onDispose(() {
+    tracker.dispose();
+    router.dispose();
+  });
+  return router;
 });
 
 /// Creates the app router with separate observers for its two navigators.

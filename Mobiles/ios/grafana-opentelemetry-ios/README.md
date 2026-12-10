@@ -8,14 +8,13 @@ gates: [GRAFANA_OPENTELEMETRY_IOS.md](../../docs/GRAFANA_OPENTELEMETRY_IOS.md).
 
 ## Requirements
 
-- **iOS 15**, the floor of the pinned upstream revision.
+- **iOS 15**, the floor of the pinned upstream version.
 - **`swift-tools-version:6.2`** (Xcode 26 or later), matching upstream, so the package builds in
   Swift 6 language mode.
-- **Upstream pin:** `opentelemetry-swift` revision
-  [`ce0b2494`](https://github.com/open-telemetry/opentelemetry-swift/commit/ce0b249467c3d28f6340e6e26ff12ee20a8bfe8a)
-  (merged #1218), set in [`Package.swift`](Package.swift). It is an unreleased commit; the emitted
-  `telemetry.sdk.version` still says `2.6.0`. Repeat release validation before replacing it with a
-  published version.
+- **Upstream pin:** `opentelemetry-swift` [`3.0.0`](https://github.com/open-telemetry/opentelemetry-swift/releases/tag/3.0.0)
+  (`exact:`), set in [`Package.swift`](Package.swift). GitHub marks 3.0.0 as a pre-release. The
+  package enables no package traits: every product it uses is trait-free, so resolution pulls in only
+  `opentelemetry-swift`, `swift-protobuf` and `swift-atomics`.
 
 macOS 12 is declared only so `swift build` and `swift test` have a host platform. It is not a
 supported target. tvOS, watchOS and visionOS are not built or tested.
@@ -65,7 +64,7 @@ try GrafanaOtelConfiguration(
     sessionMaxLifetime: TimeInterval = 14_400,
     restorePersistedSession: Bool = false,
     diskBuffering: GrafanaOtelDiskBuffering = .enabledInDefaultDirectory,
-    instrumentation: GrafanaOtelInstrumentationOptions = .default  // (urlSession:sessionEvents:metricKitDiagnostics:)
+    instrumentation: GrafanaOtelInstrumentationOptions = .default  // (urlSession:sessionEvents:metricKitDiagnostics:appLaunch:)
 )
 
 GrafanaOtelExperimentalOptions(
@@ -156,7 +155,7 @@ background initializer. Then `install` runs:
 | `sessionMaxLifetime` | 4 hours |
 | `restorePersistedSession` | `false` (new session on each cold start) |
 | `diskBuffering` | `.enabledInDefaultDirectory` |
-| `instrumentation` | `URLSession`, session events and MetricKit all on |
+| `instrumentation` | `URLSession`, session events, MetricKit and app launch all on |
 
 **No install-without-export mode.** If the app can run without telemetry, skip `initialize`.
 Don't pass a placeholder: an unreachable endpoint still creates exporters and queues telemetry on
