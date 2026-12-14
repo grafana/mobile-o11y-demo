@@ -222,6 +222,9 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Setup npm for e2e report generator
+        run: npm install -g npm@11.10.0 --ignore-scripts
+
       - name: Install shared e2e report generator deps
         working-directory: Mobiles/e2e/report-generator
         run: npm ci --ignore-scripts
