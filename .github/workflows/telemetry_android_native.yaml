@@ -123,6 +123,8 @@ jobs:
             FARO_SOURCEMAP_PROD_API_KEY=faro_sourcemap_secondary_api_key:value
 
       - name: Upload Android symbols to dev stack (faro-cli)
+        id: android_native_upload_dev
+        continue-on-error: true
         if: ${{ env.ANDROID_NATIVE_STAGE_FROM == 'release' && env.FARO_SOURCEMAP_DEV_ENDPOINT != '' && env.FARO_SOURCEMAP_DEV_APP_ID != '' && env.FARO_SOURCEMAP_DEV_STACK_ID != '' && env.FARO_SOURCEMAP_DEV_API_KEY != '' }}
         working-directory: Mobiles/android
         env:
@@ -146,6 +148,8 @@ jobs:
             --verbose
 
       - name: Upload Android symbols to prod stack (faro-cli)
+        id: android_native_upload_prod
+        continue-on-error: true
         if: ${{ env.ANDROID_NATIVE_STAGE_FROM == 'release' && env.FARO_SOURCEMAP_PROD_ENDPOINT != '' && env.FARO_SOURCEMAP_PROD_APP_ID != '' && env.FARO_SOURCEMAP_PROD_STACK_ID != '' && env.FARO_SOURCEMAP_PROD_API_KEY != '' }}
         working-directory: Mobiles/android
         env:
@@ -167,6 +171,15 @@ jobs:
             --version-code "${ANDROID_NATIVE_DEMO_APP_VERSION_CODE}" \
             --version-name "${ANDROID_NATIVE_DEMO_APP_VERSION}" \
             --verbose
+
+      - name: Verify source map uploads (release)
+        if: ${{ always() && env.ANDROID_NATIVE_STAGE_FROM == 'release' }}
+        env:
+          DEV_CONFIGURED: ${{ env.FARO_SOURCEMAP_DEV_ENDPOINT != '' && env.FARO_SOURCEMAP_DEV_APP_ID != '' && env.FARO_SOURCEMAP_DEV_STACK_ID != '' && env.FARO_SOURCEMAP_DEV_API_KEY != '' }}
+          PROD_CONFIGURED: ${{ env.FARO_SOURCEMAP_PROD_ENDPOINT != '' && env.FARO_SOURCEMAP_PROD_APP_ID != '' && env.FARO_SOURCEMAP_PROD_STACK_ID != '' && env.FARO_SOURCEMAP_PROD_API_KEY != '' }}
+          DEV_OUTCOMES: ${{ steps.android_native_upload_dev.outcome }}
+          PROD_OUTCOMES: ${{ steps.android_native_upload_prod.outcome }}
+        run: bash .github/scripts/check-faro-sourcemap-upload-gate.sh
 
       - name: Stage APK for e2e
         run: |

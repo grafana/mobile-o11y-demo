@@ -113,6 +113,12 @@ key for prod steps. Set all `FARO_SOURCEMAP_PROD_*` variables when prod should
 receive maps. Until prod is ready, leave prod variables empty — dev release
 builds still run and dev uploads still apply when the dev API key is present.
 
+**Upload failures vs E2E:** each `faro-cli` upload uses `continue-on-error`. A
+gate step then fails the job only when **every configured stack** (dev and/or prod)
+failed; if at least one stack upload succeeds, the Android emulator E2E still runs
+so live telemetry reaches both stacks via dual-stack forwarding. Symbolication in
+FO uses whichever uploads succeeded for that build.
+
 [JSON fields](DETAILS.md#destination-json) ·
 [Update endpoints or rotate tokens](DETAILS.md#update-an-endpoint-or-rotate-a-token)
 
