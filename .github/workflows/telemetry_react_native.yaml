@@ -326,6 +326,7 @@ jobs:
             if curl -fsS "http://localhost:3333/ready" > /dev/null 2>&1; then exit 0; fi
             sleep 2
           done
+          bash Mobiles/telemetry/backend-compose.sh logs --no-color catalog config copy public-api recommendations ws grpc
           exit 1
 
       - name: Wait for backend Alloy (Android)
@@ -368,6 +369,7 @@ jobs:
             if curl -fsS "http://localhost:3333/ready" > /dev/null 2>&1; then exit 0; fi
             sleep 2
           done
+          cat backend-ios.log
           exit 1
 
       - name: Enable KVM group permissions
@@ -438,6 +440,18 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 
+      - name: Collect backend logs (Android)
+        if: always() && inputs.platform == 'android'
+        run: |
+          bash Mobiles/telemetry/backend-compose.sh logs --no-color catalog config copy public-api recommendations ws grpc > backend.log 2>&1 || true
+
+      - name: Collect backend logs (iOS)
+        if: always() && inputs.platform == 'ios'
+        run: |
+          if [ -f backend-ios.log ]; then
+            tail -200 backend-ios.log
+          fi
+
       - name: Stop backend (Android)
         if: always() && inputs.platform == 'android'
         run: |
@@ -452,3 +466,21 @@ jobs:
       - name: Stop dual-stack forwarding
         if: always()
         run: python3 Mobiles/telemetry/telemetry.py stop --run-dir Mobiles/telemetry/.runtime/ci
+
+      - name: Upload backend logs (Android)
+        if: always() && inputs.platform == 'android'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: backend-logs-react-native-android
+          path: backend.log
+          retention-days: 3
+          if-no-files-found: ignore
+
+      - name: Upload backend logs (iOS)
+        if: always() && inputs.platform == 'ios'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: backend-logs-react-native-ios
+          path: backend-ios.log
+          retention-days: 3
+          if-no-files-found: ignore

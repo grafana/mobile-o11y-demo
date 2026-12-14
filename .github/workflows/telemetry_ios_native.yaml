@@ -178,6 +178,13 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 
+      - name: Collect backend logs
+        if: always()
+        run: |
+          if [ -f backend-ios.log ]; then
+            tail -200 backend-ios.log
+          fi
+
       - name: Stop backend
         if: always()
         run: |
@@ -186,3 +193,12 @@ jobs:
       - name: Stop dual-stack forwarding
         if: always()
         run: python3 Mobiles/telemetry/telemetry.py stop --run-dir Mobiles/telemetry/.runtime/ci
+
+      - name: Upload backend logs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: backend-logs-ios-native
+          path: backend-ios.log
+          retention-days: 3
+          if-no-files-found: ignore
