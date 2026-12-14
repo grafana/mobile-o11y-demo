@@ -292,6 +292,15 @@ jobs:
           test -n "$APP_PATH"
           echo "app_path=$(pwd)/$APP_PATH" >> "$GITHUB_OUTPUT"
 
+      - name: Upload React Native iOS build log
+        if: failure() && inputs.platform == 'ios'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: react-native-ios-build-log
+          path: Mobiles/react-native/ios/build/ci/xcodebuild.log
+          retention-days: 3
+          if-no-files-found: ignore
+
       - name: Start QuickPizza backend (Docker Compose)
         if: inputs.platform == 'android'
         env:
