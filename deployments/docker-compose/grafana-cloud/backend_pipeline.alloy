@@ -15,23 +15,35 @@ declare "pipeline" {
 
   // set expected labels
   discovery.relabel "application_containers" {
-    // Application Observability expects `job` to be `$service.namespace/$service.name`
-    // Reads from service.namespace Docker label and container name to build: namespace/service-name
+    // Application Observability expects `job` to be `$service.namespace/$service.name`.
+    // Use the Compose service name (public-api, catalog, …) — not container_name, which
+    // mobile CI may prefix per leg for unique Docker names.
     rule {
       target_label = "job"
       source_labels = [
         "__meta_docker_container_label_service_namespace",
-        "__meta_docker_container_name",
+        "__meta_docker_container_label_com_docker_compose_service",
       ]
-      regex = "([^;]+);/(.*)"
+      regex = "([^;]+);(.+)"
       replacement = "${1}/${2}"
+    }
+    // Distinct Prometheus instance per parallel CI leg when ci.leg is set; else container name.
+    rule {
+      target_label = "instance"
+      source_labels = [
+        "__meta_docker_container_label_ci_leg",
+        "__meta_docker_container_label_com_docker_compose_service",
+      ]
+      regex = "(.+);(.+)"
+      replacement = "${1}-${2}"
     }
     rule {
       target_label = "instance"
       source_labels = [
+        "__meta_docker_container_label_ci_leg",
         "__meta_docker_container_name",
       ]
-      regex = "/(.*)"
+      regex = "^;/(.*)$"
       replacement = "${1}"
     }
     rule {
@@ -50,10 +62,8 @@ declare "pipeline" {
     rule {
       target_label = "service_name"
       source_labels = [
-        "__meta_docker_container_name",
+        "__meta_docker_container_label_com_docker_compose_service",
       ]
-      regex = "/(.*)"
-      replacement = "${1}"
     }
     rule {
       target_label = "deployment_environment"

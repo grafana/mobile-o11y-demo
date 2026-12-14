@@ -38,8 +38,11 @@ from the shell or from the gitignored `ios/.xcode.env.local`.
 
 **Bundle ids:** Android derives `applicationId@versionCode@versionName` from the
 Faro Gradle plugin and writes it to `android/app/build/faro/bundle-id-release.txt`.
-For this app it is `com.grafana.quickpizza.rn@1@1.0.0`, distinct from the native
-Android app's `com.grafana.quickpizza.android@1@1.0.0`. The RN build uploads
+Local release builds default to `com.grafana.quickpizza.rn@1@1.0.0` (distinct from
+native Android's `com.grafana.quickpizza.android@1@1.0.0`). **Mobile telemetry CI**
+sets `versionCode` from the UTC hour bucket and varies `versionName` hourly via
+`resolve-demo-app-version.mjs` so scheduled/dispatch runs do not all share `@1@1.0.0`.
+The RN build uploads
 both the JS map and the native R8 symbols under that id. On iOS, set
 `FARO_BUNDLE_ID` yourself. Changing the id means uploading a new map.
 
