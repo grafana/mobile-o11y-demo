@@ -78,6 +78,12 @@ JS). Release builds do **not** pass `FARO_SOURCEMAP_*` into Gradle/Metro in CI. 
 dev endpoint/stack/app id are incomplete, those apps use **`assembleDebug`** (E2E
 telemetry still runs; no obfuscation).
 
+**React Native Android:** a successful `faro-cli android upload` can still log
+`[Faro] WARNING` and skip **`libreactnative.so`** on each ABI (decompressed ELF
+**> 64 MiB** per library). JS maps and R8 `mapping.txt` uploads are unaffected;
+native stacks inside React Native’s core `.so` may stay unsymbolicated in Frontend
+Observability. Details: [RN source maps — Android native `.so` uploads](../react-native/SOURCE_MAPS.md#android-native-so-uploads).
+
 **A. GitHub Actions environment `mobile-demo-telemetry` — variables** (non-secret):
 
 | Variable | Example / role |

@@ -43,6 +43,34 @@ Android app's `com.grafana.quickpizza.android@1@1.0.0`. The RN build uploads
 both the JS map and the native R8 symbols under that id. On iOS, set
 `FARO_BUNDLE_ID` yourself. Changing the id means uploading a new map.
 
+## Android native `.so` uploads
+
+Release Android also uploads **native** debug symbols (from
+`native-debug-symbols.zip`) with `faro-cli android upload`, alongside the composed
+JS map. That is separate from the Metro/Hermes pipeline above.
+
+`faro-cli` splits the zip per CPU ABI. For each shared library it checks the
+**decompressed ELF size**. Libraries larger than **64 MiB** are **skipped** (the
+rest of the upload can still succeed). The tool logs a line like:
+
+```text
+[Faro] WARNING: Native symbols uploaded, but 1 library was skipped because the decompressed ELF exceeded the per-library size limit: arm64-v8a/libreactnative.so (106.5 MiB > 64 MiB limit).
+```
+
+On current React Native releases, **`libreactnative.so`** is almost always above
+that limit on every ABI, so it is typically **not** uploaded. Do not treat a
+green upload step as full native coverage.
+
+| Still symbolicated (same build id) | Usually not symbolicated |
+| --- | --- |
+| JS / Hermes frames (`metro upload`) | Native frames inside `libreactnative.so` |
+| Java / Kotlin after R8 (`mapping.txt`) | |
+| Other smaller `.so` files under the limit | |
+
+Check local Gradle output or the CI step **Upload React Native Android symbols**
+(`--verbose`) for `[Faro] WARNING` lines. This limit comes from the Faro upload
+tooling, not from QuickPizza app code.
+
 ## Build and upload
 
 Run from `Mobiles/react-native/`. `ENABLE_FARO_PAYLOAD_DIAGNOSTICS=true` makes
