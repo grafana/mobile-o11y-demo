@@ -45,15 +45,6 @@ jobs:
             OPENAI_API_KEY=openai_api_key:value
             MOBILE_TELEMETRY_DESTINATIONS=mobile_telemetry_destinations:value
 
-      - name: Get optional symbol-upload secrets
-        if: inputs.platform == 'android'
-        uses: grafana/shared-workflows/actions/get-vault-secrets@a53fc80bc30b0a16a262520465db899fa3af08b7 # v1.3.2
-        with:
-          ignore_missing: true
-          repo_secrets: |
-            FARO_SOURCEMAP_DEV_API_KEY=faro_sourcemap_primary_api_key:value
-            FARO_SOURCEMAP_PROD_API_KEY=faro_sourcemap_secondary_api_key:value
-
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -164,6 +155,15 @@ jobs:
             ./gradlew :app:assembleDebug -PquickpizzaDemoVersionName="${DEMO_APP_VERSION}" -PquickpizzaDemoVersionCode="${DEMO_APP_VERSION_CODE}"
             echo "REACT_NATIVE_STAGE_FROM=debug" >> "$GITHUB_ENV"
           fi
+
+      - name: Get optional symbol-upload secrets
+        if: inputs.platform == 'android'
+        uses: grafana/shared-workflows/actions/get-vault-secrets@a53fc80bc30b0a16a262520465db899fa3af08b7 # v1.3.2
+        with:
+          ignore_missing: true
+          repo_secrets: |
+            FARO_SOURCEMAP_DEV_API_KEY=faro_sourcemap_primary_api_key:value
+            FARO_SOURCEMAP_PROD_API_KEY=faro_sourcemap_secondary_api_key:value
 
       - name: Upload React Native JS source map to dev stack (faro-cli)
         if: ${{ inputs.platform == 'android' && env.REACT_NATIVE_STAGE_FROM == 'release' && env.FARO_SOURCEMAP_DEV_ENDPOINT != '' && env.FARO_SOURCEMAP_DEV_APP_ID != '' && env.FARO_SOURCEMAP_DEV_STACK_ID != '' && env.FARO_SOURCEMAP_DEV_API_KEY != '' }}
