@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { resolveDemoAppVersion } from './resolve-demo-app-version.mjs';
+import {
+  resolveDemoAppVersion,
+  resolveDemoAppVersionCode,
+  resolveDemoAppVersionSelection,
+} from './resolve-demo-app-version.mjs';
 
 describe('resolveDemoAppVersion', () => {
   const hour = new Date(Date.UTC(2026, 5, 17, 12, 34));
@@ -25,5 +29,16 @@ describe('resolveDemoAppVersion', () => {
     assert.equal(resolveDemoAppVersion('1.0', { now: hour }), '1.0');
     assert.equal(resolveDemoAppVersion('1.0.0', { now: hour, variants: 0 }), '1.0.0');
     assert.equal(resolveDemoAppVersion('1.0.0', { now: hour, variants: Number.NaN }), '1.0.0');
+  });
+
+  it('pairs versionName patch variant with versionCode 1..variants', () => {
+    const { versionName, versionCode } = resolveDemoAppVersionSelection('1.0.0', {
+      now: hour,
+      variants: 3,
+    });
+
+    assert.match(versionName, /^1\.0\.[0-2]$/);
+    assert.equal(versionCode, Number(versionName.split('.')[2]) + 1);
+    assert.equal(resolveDemoAppVersionCode('1.0.0', { now: hour, variants: 3 }), versionCode);
   });
 });

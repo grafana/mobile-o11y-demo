@@ -101,7 +101,9 @@ jobs:
         run: |
           ANDROID_NATIVE_DEMO_BASE_VERSION="$(node .github/scripts/read-demo-app-base-version.mjs android-native)"
           ANDROID_NATIVE_DEMO_APP_VERSION="$(node .github/scripts/resolve-demo-app-version.mjs "${ANDROID_NATIVE_DEMO_BASE_VERSION}")"
+          ANDROID_NATIVE_DEMO_APP_VERSION_CODE="$(node .github/scripts/resolve-demo-app-version.mjs "${ANDROID_NATIVE_DEMO_BASE_VERSION}" --version-code)"
           echo "ANDROID_NATIVE_DEMO_APP_VERSION=${ANDROID_NATIVE_DEMO_APP_VERSION}" >> "$GITHUB_ENV"
+          echo "ANDROID_NATIVE_DEMO_APP_VERSION_CODE=${ANDROID_NATIVE_DEMO_APP_VERSION_CODE}" >> "$GITHUB_ENV"
 
       - name: Build Android Native APK (release or debug)
         working-directory: Mobiles/android
@@ -113,10 +115,10 @@ jobs:
           set -euo pipefail
           unset FARO_SOURCEMAP_ENDPOINT FARO_SOURCEMAP_APP_ID FARO_SOURCEMAP_STACK_ID FARO_SOURCEMAP_API_KEY || true
           if [ -n "${DEV_ENDPOINT:-}" ] && [ -n "${DEV_APP_ID:-}" ] && [ -n "${DEV_STACK_ID:-}" ]; then
-            ./gradlew :app:assembleRelease -PquickpizzaDemoVersionName="${ANDROID_NATIVE_DEMO_APP_VERSION}"
+            ./gradlew :app:assembleRelease -PquickpizzaDemoVersionName="${ANDROID_NATIVE_DEMO_APP_VERSION}" -PquickpizzaDemoVersionCode="${ANDROID_NATIVE_DEMO_APP_VERSION_CODE}"
             echo "ANDROID_NATIVE_STAGE_FROM=release" >> "$GITHUB_ENV"
           else
-            ./gradlew :app:assembleDebug -PquickpizzaDemoVersionName="${ANDROID_NATIVE_DEMO_APP_VERSION}"
+            ./gradlew :app:assembleDebug -PquickpizzaDemoVersionName="${ANDROID_NATIVE_DEMO_APP_VERSION}" -PquickpizzaDemoVersionCode="${ANDROID_NATIVE_DEMO_APP_VERSION_CODE}"
             echo "ANDROID_NATIVE_STAGE_FROM=debug" >> "$GITHUB_ENV"
           fi
 
@@ -128,6 +130,7 @@ jobs:
           DEV_APP_ID: ${{ env.FARO_SOURCEMAP_DEV_APP_ID }}
           DEV_STACK_ID: ${{ env.FARO_SOURCEMAP_DEV_STACK_ID }}
           DEV_API_KEY: ${{ env.FARO_SOURCEMAP_DEV_API_KEY }}
+          ANDROID_NATIVE_DEMO_APP_VERSION_CODE: ${{ env.ANDROID_NATIVE_DEMO_APP_VERSION_CODE }}
         run: |
           set -euo pipefail
           npx --yes @grafana/faro-cli@latest android upload \
@@ -138,7 +141,7 @@ jobs:
             --stack-id "${DEV_STACK_ID}" \
             --api-key "${DEV_API_KEY}" \
             --application-id com.grafana.quickpizza.android \
-            --version-code 1 \
+            --version-code "${ANDROID_NATIVE_DEMO_APP_VERSION_CODE}" \
             --version-name "${ANDROID_NATIVE_DEMO_APP_VERSION}" \
             --verbose
 
@@ -150,6 +153,7 @@ jobs:
           PROD_APP_ID: ${{ env.FARO_SOURCEMAP_PROD_APP_ID }}
           PROD_STACK_ID: ${{ env.FARO_SOURCEMAP_PROD_STACK_ID }}
           PROD_API_KEY: ${{ env.FARO_SOURCEMAP_PROD_API_KEY }}
+          ANDROID_NATIVE_DEMO_APP_VERSION_CODE: ${{ env.ANDROID_NATIVE_DEMO_APP_VERSION_CODE }}
         run: |
           set -euo pipefail
           npx --yes @grafana/faro-cli@latest android upload \
@@ -160,7 +164,7 @@ jobs:
             --stack-id "${PROD_STACK_ID}" \
             --api-key "${PROD_API_KEY}" \
             --application-id com.grafana.quickpizza.android \
-            --version-code 1 \
+            --version-code "${ANDROID_NATIVE_DEMO_APP_VERSION_CODE}" \
             --version-name "${ANDROID_NATIVE_DEMO_APP_VERSION}" \
             --verbose
 

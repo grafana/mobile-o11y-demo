@@ -79,6 +79,8 @@ def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
 def quickPizzaDemoVersionName =
         project.findProperty("quickpizzaDemoVersionName")?.toString()?.trim() ?: "1.0.0"
+def quickPizzaDemoVersionCode =
+        project.findProperty("quickpizzaDemoVersionCode")?.toString()?.trim()?.toInteger() ?: 1
 
 android {
     ndkVersion rootProject.ext.ndkVersion
@@ -90,7 +92,7 @@ android {
         applicationId "com.grafana.quickpizza.rn"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        versionCode quickPizzaDemoVersionCode
         versionName quickPizzaDemoVersionName
         externalNativeBuild {
             cmake {

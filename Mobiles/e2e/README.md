@@ -140,4 +140,6 @@ instead of one flat version. Flutter resolves the version at runtime when
 `CI_DEMO_VERSIONING=true`. React Native resolves the Faro-reported version at
 bundle time. Native Android and iOS resolve it during the CI build and bake it
 into `versionName` / `MARKETING_VERSION`, so installed app metadata and
-telemetry agree for that run.
+telemetry agree for that run. On Android release CI legs, `versionCode` is also
+set (1–3) from the same hourly variant as `versionName` so APK and Faro
+`applicationId@versionCode@versionName` uploads stay aligned.

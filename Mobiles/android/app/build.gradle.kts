@@ -46,6 +46,7 @@ if (alternateConfig.isPresent) {
 }
 
 val quickPizzaDemoVersionName = providers.gradleProperty("quickpizzaDemoVersionName").orElse("1.0.0")
+val quickPizzaDemoVersionCode = providers.gradleProperty("quickpizzaDemoVersionCode").orElse("1")
 
 android {
     if (alternateConfig.isPresent) {
@@ -58,7 +59,7 @@ android {
         applicationId = "com.grafana.quickpizza.android"
         minSdk = 23
         targetSdk = 36
-        versionCode = 1
+        versionCode = quickPizzaDemoVersionCode.get().toInt()
         versionName = quickPizzaDemoVersionName.get()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
