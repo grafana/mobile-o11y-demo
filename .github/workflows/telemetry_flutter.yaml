@@ -46,6 +46,8 @@ jobs:
 
       - name: Start dual-stack forwarding (Android)
         if: inputs.platform == 'android'
+        env:
+          QUICKPIZZA_CI_LEG: flutter-android
         run: |
           sudo apt-get update && sudo apt-get install -y build-essential libssl-dev libpcre2-dev
           bash Mobiles/telemetry/install-tools.sh
@@ -98,13 +100,6 @@ jobs:
           }
           EOF
           echo "Created Flutter config.json (FARO_COLLECTOR_URL redacted)"
-
-      - name: Set up Java
-        if: inputs.platform == 'android'
-        uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
-        with:
-          distribution: "zulu"
-          java-version: "17"
 
       - name: Build Flutter APK (debug)
         if: inputs.platform == 'android'

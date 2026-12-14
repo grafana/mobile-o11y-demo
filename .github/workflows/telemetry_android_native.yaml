@@ -26,6 +26,7 @@ jobs:
     env:
       RUN_HANDLED_EXCEPTION_DIAGNOSTICS: ${{ inputs.run_handled_exception }}
       RUN_CRASH_DIAGNOSTICS: ${{ inputs.run_crash }}
+      QUICKPIZZA_CI_LEG: android-native
       FARO_SOURCEMAP_DEV_ENDPOINT: ${{ vars.FARO_SOURCEMAP_DEV_ENDPOINT }}
       FARO_SOURCEMAP_DEV_STACK_ID: ${{ vars.FARO_SOURCEMAP_DEV_STACK_ID }}
       # GitHub vars use *_ANDROID_APP_ID; job env uses generic names in steps below.

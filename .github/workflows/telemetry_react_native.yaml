@@ -52,6 +52,8 @@ jobs:
 
       - name: Start dual-stack forwarding (Android)
         if: inputs.platform == 'android'
+        env:
+          QUICKPIZZA_CI_LEG: react-native-android
         run: |
           sudo apt-get update && sudo apt-get install -y build-essential libssl-dev libpcre2-dev
           bash Mobiles/telemetry/install-tools.sh

@@ -20,9 +20,20 @@ function stableHash(input) {
   return hash;
 }
 
+function versionCodeForUtcHour(now) {
+  const bucket = hourBucketForDate(now);
+  const numeric = Number.parseInt(bucket, 10);
+  if (!Number.isFinite(numeric)) {
+    return 1;
+  }
+  // Unique per UTC hour within Android versionCode int32 (through ~2046).
+  return (numeric % 2_000_000_000) + 10_000;
+}
+
 /**
  * Picks one of `variants` demo builds per UTC hour. versionName bumps patch;
- * versionCode is variant + 1 so APK and Faro bundle ids stay aligned.
+ * versionCode is derived from the UTC hour bucket so distinct hourly CI runs
+ * do not share the same Faro bundle id when the name variant repeats.
  */
 export function resolveDemoAppVersionSelection(
   baseVersion,
@@ -30,14 +41,14 @@ export function resolveDemoAppVersionSelection(
 ) {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(baseVersion);
   if (!match || !Number.isFinite(variants) || variants < 1) {
-    return { versionName: baseVersion, versionCode: 1 };
+    return { versionName: baseVersion, versionCode: versionCodeForUtcHour(now) };
   }
 
   const [major, minor, patch] = match.slice(1).map(Number);
   const variant = stableHash(`${baseVersion}|${hourBucketForDate(now)}`) % variants;
   return {
     versionName: `${major}.${minor}.${patch + variant}`,
-    versionCode: variant + 1,
+    versionCode: versionCodeForUtcHour(now),
   };
 }
 

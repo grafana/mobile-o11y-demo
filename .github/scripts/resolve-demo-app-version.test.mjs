@@ -31,14 +31,18 @@ describe('resolveDemoAppVersion', () => {
     assert.equal(resolveDemoAppVersion('1.0.0', { now: hour, variants: Number.NaN }), '1.0.0');
   });
 
-  it('pairs versionName patch variant with versionCode 1..variants', () => {
-    const { versionName, versionCode } = resolveDemoAppVersionSelection('1.0.0', {
-      now: hour,
-      variants: 3,
-    });
+  it('uses a UTC-hour versionCode independent of the name variant', () => {
+    const hour18 = new Date(Date.UTC(2025, 11, 14, 18, 0, 0));
+    const hour20 = new Date(Date.UTC(2025, 11, 14, 20, 0, 0));
+    const at18 = resolveDemoAppVersionSelection('1.0.0', { now: hour18, variants: 3 });
+    const at20 = resolveDemoAppVersionSelection('1.0.0', { now: hour20, variants: 3 });
 
-    assert.match(versionName, /^1\.0\.[0-2]$/);
-    assert.equal(versionCode, Number(versionName.split('.')[2]) + 1);
-    assert.equal(resolveDemoAppVersionCode('1.0.0', { now: hour, variants: 3 }), versionCode);
+    assert.match(at18.versionName, /^1\.0\.[0-2]$/);
+    assert.match(at20.versionName, /^1\.0\.[0-2]$/);
+    assert.notEqual(at18.versionCode, at20.versionCode);
+    assert.equal(
+      resolveDemoAppVersionCode('1.0.0', { now: hour18, variants: 3 }),
+      at18.versionCode,
+    );
   });
 });

@@ -38,9 +38,11 @@ bash Mobiles/e2e/run_e2e_tests.sh --app="$E2E_APP" --platform=ios
 [ "${RUN_HANDLED_EXCEPTION_DIAGNOSTICS:-}" = "true" ] || echo "Skipping handled-exception diagnostics for ${APP}."
 [ "${RUN_HANDLED_EXCEPTION_DIAGNOSTICS:-}" != "true" ] || echo "==> ${APP}: handled-exception diagnostics E2E"
 [ "${RUN_HANDLED_EXCEPTION_DIAGNOSTICS:-}" != "true" ] || bash Mobiles/e2e/run_e2e_tests.sh --app="$E2E_APP" --platform=ios --flow=handled-exception
+[ "${RUN_HANDLED_EXCEPTION_DIAGNOSTICS:-}" != "true" ] || sleep 30
 
 [ "${RUN_CRASH_DIAGNOSTICS:-}" = "true" ] || echo "Skipping crash diagnostics for ${APP}."
 [ "${RUN_CRASH_DIAGNOSTICS:-}" != "true" ] || echo "==> ${APP}: crash diagnostics E2E"
 [ "${RUN_CRASH_DIAGNOSTICS:-}" != "true" ] || bash Mobiles/e2e/run_e2e_tests.sh --app="$E2E_APP" --platform=ios --flow=diagnostics
+[ "${RUN_CRASH_DIAGNOSTICS:-}" != "true" ] || sleep 30
 
 echo "E2E completed for ${APP} (iOS)."

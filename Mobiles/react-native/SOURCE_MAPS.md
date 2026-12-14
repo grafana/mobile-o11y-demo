@@ -50,8 +50,10 @@ Release Android also uploads **native** debug symbols (from
 JS map. That is separate from the Metro/Hermes pipeline above.
 
 `faro-cli` splits the zip per CPU ABI. For each shared library it checks the
-**decompressed ELF size**. Libraries larger than **64 MiB** are **skipped** (the
-rest of the upload can still succeed). The tool logs a line like:
+**decompressed ELF size**. Libraries larger than **64 MiB** are **skipped** for
+symbol upload and **not indexed** on the server for native stack resolution (the
+archive step may still list them; they are dropped before ingest). The rest of
+the upload can still succeed. The tool logs a line like:
 
 ```text
 [Faro] WARNING: Native symbols uploaded, but 1 library was skipped because the decompressed ELF exceeded the per-library size limit: arm64-v8a/libreactnative.so (106.5 MiB > 64 MiB limit).
