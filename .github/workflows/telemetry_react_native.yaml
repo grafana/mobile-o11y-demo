@@ -213,14 +213,19 @@ jobs:
         continue-on-error: true
         if: ${{ inputs.platform == 'android' && env.REACT_NATIVE_STAGE_FROM == 'release' && env.FARO_SOURCEMAP_PROD_ENDPOINT != '' && env.FARO_SOURCEMAP_PROD_APP_ID != '' && env.FARO_SOURCEMAP_PROD_STACK_ID != '' && env.FARO_SOURCEMAP_PROD_API_KEY != '' }}
         working-directory: Mobiles/react-native
+        env:
+          PROD_ENDPOINT: ${{ env.FARO_SOURCEMAP_PROD_ENDPOINT }}
+          PROD_APP_ID: ${{ env.FARO_SOURCEMAP_PROD_APP_ID }}
+          PROD_STACK_ID: ${{ env.FARO_SOURCEMAP_PROD_STACK_ID }}
+          PROD_API_KEY: ${{ env.FARO_SOURCEMAP_PROD_API_KEY }}
         run: |
           set -euo pipefail
           npx --yes @grafana/faro-cli@latest metro upload \
             --map android/app/build/generated/sourcemaps/react/release/index.android.bundle.map \
-            --endpoint "${{ env.FARO_SOURCEMAP_PROD_ENDPOINT }}" \
-            --app-id "${{ env.FARO_SOURCEMAP_PROD_APP_ID }}" \
-            --stack-id "${{ env.FARO_SOURCEMAP_PROD_STACK_ID }}" \
-            --api-key "${{ env.FARO_SOURCEMAP_PROD_API_KEY }}" \
+            --endpoint "${PROD_ENDPOINT}" \
+            --app-id "${PROD_APP_ID}" \
+            --stack-id "${PROD_STACK_ID}" \
+            --api-key "${PROD_API_KEY}" \
             --bundle-id "$(cat android/app/build/faro/bundle-id-release.txt)" \
             --verbose
 
@@ -229,17 +234,24 @@ jobs:
         continue-on-error: true
         if: ${{ inputs.platform == 'android' && env.REACT_NATIVE_STAGE_FROM == 'release' && env.FARO_SOURCEMAP_PROD_ENDPOINT != '' && env.FARO_SOURCEMAP_PROD_APP_ID != '' && env.FARO_SOURCEMAP_PROD_STACK_ID != '' && env.FARO_SOURCEMAP_PROD_API_KEY != '' }}
         working-directory: Mobiles/react-native/android
+        env:
+          PROD_ENDPOINT: ${{ env.FARO_SOURCEMAP_PROD_ENDPOINT }}
+          PROD_APP_ID: ${{ env.FARO_SOURCEMAP_PROD_APP_ID }}
+          PROD_STACK_ID: ${{ env.FARO_SOURCEMAP_PROD_STACK_ID }}
+          PROD_API_KEY: ${{ env.FARO_SOURCEMAP_PROD_API_KEY }}
+          DEMO_APP_VERSION: ${{ env.DEMO_APP_VERSION }}
+          DEMO_APP_VERSION_CODE: ${{ env.DEMO_APP_VERSION_CODE }}
         run: |
           npx --yes @grafana/faro-cli@latest android upload \
             --mapping app/build/outputs/mapping/release/mapping.txt \
             --native-symbols app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip \
-            --endpoint "${{ env.FARO_SOURCEMAP_PROD_ENDPOINT }}" \
-            --app-id "${{ env.FARO_SOURCEMAP_PROD_APP_ID }}" \
-            --stack-id "${{ env.FARO_SOURCEMAP_PROD_STACK_ID }}" \
-            --api-key "${{ env.FARO_SOURCEMAP_PROD_API_KEY }}" \
+            --endpoint "${PROD_ENDPOINT}" \
+            --app-id "${PROD_APP_ID}" \
+            --stack-id "${PROD_STACK_ID}" \
+            --api-key "${PROD_API_KEY}" \
             --application-id com.grafana.quickpizza.rn \
-            --version-code "${{ env.DEMO_APP_VERSION_CODE }}" \
-            --version-name "${{ env.DEMO_APP_VERSION }}" \
+            --version-code "${DEMO_APP_VERSION_CODE}" \
+            --version-name "${DEMO_APP_VERSION}" \
             --verbose
 
       - name: Verify source map uploads (release)
