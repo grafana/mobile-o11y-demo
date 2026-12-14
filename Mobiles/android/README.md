@@ -151,10 +151,13 @@ Release builds use R8 and `ndk.debugSymbolLevel = FULL`. The `com.grafana.faro.a
 Gradle plugin, wired in `app/build.gradle.kts`, uploads the R8 mapping and
 native debug symbols after `assembleRelease`, `bundleRelease` or `installRelease`.
 
-Each release is identified by `applicationId@versionCode@versionName`, by default
-`com.grafana.quickpizza.android@1@1.0.0` (`versionName` comes from the `quickpizzaDemoVersionName`
-Gradle property). The id is written to `app/build/faro/bundle-id-release.txt`, uploaded with the
-symbols and sent at runtime as the `faro.app.bundleId` resource attribute.
+Each release is identified by `applicationId@versionCode@versionName`. Local builds
+default to `com.grafana.quickpizza.android@1@1.0.0` (`quickpizzaDemoVersionName` /
+`quickpizzaDemoVersionCode` Gradle properties). **Mobile telemetry CI** passes
+hour-bucket `versionCode` and hourly `versionName` from
+`.github/scripts/resolve-demo-app-version.mjs` (see `Mobiles/e2e/README.md`). The id
+is written to `app/build/faro/bundle-id-release.txt`, uploaded with the symbols and
+sent at runtime as the `faro.app.bundleId` resource attribute.
 
 The upload reads its credentials from the environment. If any is missing, the upload warns and is
 skipped, and the build still succeeds. Set `faro { enabled = false }` to turn uploads off.

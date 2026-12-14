@@ -10,6 +10,16 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 PORTS = {'ios': 17118, 'backend': 17119, 'android': 17120, 'alloy': 17123, 'faro': 17134}
 STACKS = ('primary', 'secondary')
+# QuickPizza microservices scraped by backend_pipeline.alloy (see backend_pipeline.alloy relabel).
+BACKEND_CI_OTEL_SERVICES = (
+    'catalog',
+    'config',
+    'copy',
+    'public-api',
+    'recommendations',
+    'ws',
+    'grpc',
+)
 
 
 def write(path, text):
@@ -202,3 +212,30 @@ def app_configs(run, platform, ports, root=ROOT, backend_port=None):
     write(run / 'env.sh', ''.join(f'export {k}={shlex.quote(v)}\n' for k, v in env.items()))
     write(run / 'env.json', json.dumps(env))
     return env
+
+
+def compose_ci_leg_service_overrides(ci_leg):
+    """Per-leg Docker names, ci.leg label, and OTLP instance ids for parallel mobile telemetry CI.
+
+    Scraped metrics/logs keep Compose service_name/job (public-api, …); Alloy joins
+    ci.leg with the service name for the Prometheus instance label only.
+    """
+    leg = ci_leg.strip()
+    if not leg or not re.fullmatch(r'[a-z0-9][a-z0-9-]*', leg):
+        raise ValueError('QUICKPIZZA_CI_LEG must be a lowercase docker-safe slug')
+    services = {}
+    ci_labels = [
+        'service.type=application',
+        'service.namespace=quickpizza',
+        f'ci.leg={leg}',
+    ]
+    for name in BACKEND_CI_OTEL_SERVICES:
+        instance = f'{leg}-{name}'
+        services[name] = {
+            'container_name': instance,
+            'labels': list(ci_labels),
+            'environment': {
+                'QUICKPIZZA_OTEL_SERVICE_INSTANCE_ID': instance,
+            },
+        }
+    return services

@@ -15,7 +15,8 @@ import time
 from urllib.request import urlopen
 
 from configure import (HERE, ROOT, PORTS, write, load_destinations, alloy_config,
-                       nginx_config, docker_config, app_configs)
+                       nginx_config, docker_config, app_configs,
+                       compose_ci_leg_service_overrides)
 
 
 def get(url):
@@ -93,6 +94,9 @@ def serve(args):
             # Existing Compose files still own discovery, services and their lifecycle.
             override = {'services': {'alloy': {'volumes': [f'{run}/backend.alloy:/config.alloy:ro'],
                 'stop_grace_period': '30s'}}}
+            ci_leg = os.environ.get('QUICKPIZZA_CI_LEG', '').strip()
+            if ci_leg:
+                override['services'].update(compose_ci_leg_service_overrides(ci_leg))
             write(run / 'compose.json', json.dumps(override))
         for tool in (args.alloy, args.nginx):
             if not shutil.which(tool):

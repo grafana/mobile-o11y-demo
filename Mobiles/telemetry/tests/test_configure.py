@@ -8,7 +8,8 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from configure import PORTS, ROOT, app_configs, load_destinations, docker_config
+from configure import (PORTS, ROOT, app_configs, compose_ci_leg_service_overrides,
+                       load_destinations, docker_config)
 
 
 class ConfigurationTests(unittest.TestCase):
@@ -88,6 +89,17 @@ class ConfigurationTests(unittest.TestCase):
         with patch.dict(os.environ, MOBILE_TELEMETRY_DESTINATIONS=json.dumps(data)):
             with self.assertRaises(ValueError):
                 load_destinations()
+
+    def test_compose_ci_leg_service_overrides(self):
+        overrides = compose_ci_leg_service_overrides('flutter-android')
+        self.assertEqual(overrides['public-api']['container_name'], 'flutter-android-public-api')
+        self.assertIn('ci.leg=flutter-android', overrides['public-api']['labels'])
+        self.assertEqual(
+            overrides['catalog']['environment']['QUICKPIZZA_OTEL_SERVICE_INSTANCE_ID'],
+            'flutter-android-catalog',
+        )
+        with self.assertRaises(ValueError):
+            compose_ci_leg_service_overrides('')
 
     def test_default_executes_without_tools_or_configuration(self):
         with tempfile.TemporaryDirectory() as temp:

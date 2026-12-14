@@ -9,6 +9,23 @@ import { RecommendationsPage } from "./pages/recommendations-page.js";
 import { PageUtils } from "./pages/page-utils.js";
 
 const BASE_URL = __ENV.BASE_URL || "http://localhost:3333";
+// GitHub Actions sets CI=true. Two parallel Chromium scenarios for 30s plus HTTP
+// stress can OOM runner Chrome (run-tests.sh fails on browser "signal: killed").
+const isCI = __ENV.CI === "true";
+
+const stressStages = isCI
+  ? [
+      { duration: "5s", target: 2 },
+      { duration: "10s", target: 2 },
+      { duration: "5s", target: 0 },
+    ]
+  : [
+      { duration: "5s", target: 5 },
+      { duration: "10s", target: 5 },
+      { duration: "5s", target: 0 },
+    ];
+
+const browserScenarioDuration = isCI ? "15s" : "30s";
 
 export const options = {
   scenarios: {
@@ -21,17 +38,13 @@ export const options = {
     stress: {
       exec: "getPizza",
       executor: "ramping-vus",
-      stages: [
-        { duration: '5s', target: 5 },
-        { duration: '10s', target: 5 },
-        { duration: '5s', target: 0 },
-      ],
+      stages: stressStages,
       startTime: "10s",
     },
     pizzaRecommendations: {
       executor: "constant-vus",
       vus: 1,
-      duration: "30s",
+      duration: browserScenarioDuration,
       options: {
         browser: {
           type: "chromium",
@@ -42,7 +55,8 @@ export const options = {
     admin: {
       executor: "constant-vus",
       vus: 1,
-      duration: "30s",
+      duration: browserScenarioDuration,
+      startTime: isCI ? "15s" : "0s",
       options: {
         browser: {
           type: "chromium",
