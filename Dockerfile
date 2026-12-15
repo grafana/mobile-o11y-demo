@@ -14,8 +14,8 @@ RUN npm install -g npm@11.10.0 && \
     npm ci --ignore-scripts && \
     npm run build
 
-# golang:1.26-alpine
-FROM golang:1.27-alpine@sha256:4cb7ac979db5fcc41cae44b2227ba5ab8a51e8807f40d9ba4dee20a0ad960b5b AS builder
+# golang:1.27.5-alpine
+FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS builder
 
 WORKDIR /app
 COPY . ./
