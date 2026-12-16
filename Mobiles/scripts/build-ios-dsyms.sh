@@ -55,7 +55,7 @@ esac
 require_xcode() {
   local dev_dir
   dev_dir="$(xcode-select -p 2>/dev/null || true)"
-  if [[ -z "$dev_dir" || "$dev_dir" != *Xcode.app* ]]; then
+  if [[ -z "$dev_dir" ]] || ! xcodebuild -version >/dev/null 2>&1; then
     cat >&2 <<EOF
 Xcode command-line tools are not pointed at full Xcode.
 
