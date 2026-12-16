@@ -131,6 +131,37 @@ Details: [iOS instrumentation guide](../docs/IOS_OBSERVABILITY_OTEL_GUIDE.md).
 **Symbols:** there is no dSYM upload. `faro-cli` uploads only JavaScript source maps and Android
 symbols, so MetricKit crash and hang stack traces arrive unsymbolicated. Release builds produce a
 dSYM (`dwarf-with-dsym`) if you need to symbolicate frames by hand, for example with `atos`.
+Debug builds (Xcode **Cmd+R**) do **not** emit `*.app.dSYM`. From the repo root, build and collect
+Release dSYMs for all three iOS demos with:
+
+```bash
+bash Mobiles/scripts/build-ios-dsyms.sh                     # simulator (fat arm64+x86_64 dSYM for native/RN)
+bash Mobiles/scripts/build-ios-dsyms.sh --platform device   # arm64-only device dSYM + Flutter
+bash Mobiles/scripts/build-ios-dsyms.sh --platform all      # both SDKs
+bash Mobiles/scripts/build-ios-dsyms.sh --platform all --output-dir /tmp/dsyms   # custom output folder
+```
+
+Output lands under `Mobiles/build/ios-dsyms/` (`native-iphonesimulator/`, `native-iphoneos/`, …), or
+under `--output-dir`. Each app's folder is replaced only after that app builds, so a device run
+keeps earlier simulator dSYMs and a failed build keeps the previous ones. Full `xcodebuild` logs are
+written next to each derived-data folder (`Mobiles/ios/build/dsym-derived-*.log`,
+`Mobiles/react-native/ios/build/dsym-derived-*.log`); a failed build prints its `error:` lines and
+the log path. The script checks its prerequisites first (React Native `node_modules`, `node`, and
+`flutter`/`python3` for device builds). If `Pods/` is missing or out of sync it runs `pod install`,
+which may rewrite `Mobiles/react-native/ios/Podfile.lock`.
+**x86_64** is only in **simulator** dSYMs built for `generic/platform=iOS Simulator`. A **device**
+Release dSYM (`native-iphoneos/`) is **arm64 only**. Building for one simulator in Xcode produces an
+**arm64-only** simulator dSYM on Apple Silicon — use the script (or `generic/platform=iOS Simulator`)
+when you need **x86_64** for Intel simulators or CI.
+
+A dSYM only symbolicates the binary from the **same build** (matching UUID). The script's dSYMs
+match the unsigned `.app` it prints next to each one, not an app you built or installed another
+way. For simulator builds you can install that exact `.app` with `xcrun simctl install`; device
+builds are unsigned and can't be installed as built. Flutter uses the same config file as its run
+scripts (`Mobiles/telemetry/flutter-config.py`): `QUICKPIZZA_FLUTTER_CONFIG_FILE`, the active
+dual-stack config, or `config.json`. To symbolicate a
+crash from an installed app, use the `.dSYM` from the build you installed (Xcode's Release products
+folder, or the `dSYMs/` folder of an archive) and check it with `dwarfdump --uuid`.
 
 ## Real device on BrowserStack (optional)
 

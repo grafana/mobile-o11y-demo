@@ -1,0 +1,47 @@
+name: Mobile script tests
+
+# Stubbed tests for Mobiles/scripts (no real app builds). macOS because the tests call lipo and
+# BSD sed, and the require-xcode test checks real Xcode installs.
+
+on:
+  pull_request:
+    paths:
+      - "Mobiles/scripts/**"
+      - ".github/workflows/mobile_scripts_tests.yaml"
+  push:
+    branches: [main]
+    paths:
+      - "Mobiles/scripts/**"
+      - ".github/workflows/mobile_scripts_tests.yaml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: shellcheck
+        run: |
+          command -v shellcheck >/dev/null || brew install shellcheck
+          shellcheck Mobiles/scripts/build-ios-dsyms.sh Mobiles/scripts/tests/*.sh
+
+      - name: Run tests
+        run: |
+          status=0
+          for t in Mobiles/scripts/tests/test-*.sh; do
+            echo "::group::$t"
+            "$t" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
