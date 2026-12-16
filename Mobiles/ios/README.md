@@ -142,10 +142,13 @@ bash Mobiles/scripts/build-ios-dsyms.sh --platform all --output-dir /tmp/dsyms  
 ```
 
 Output lands under `Mobiles/build/ios-dsyms/` (`native-iphonesimulator/`, `native-iphoneos/`, …), or
-under `--output-dir`. Each run replaces only the folders for the platform it builds, so a device run
-keeps earlier simulator dSYMs. Full `xcodebuild` logs are written next to each derived-data folder
-(`Mobiles/ios/build/dsym-derived-*.log`, `Mobiles/react-native/ios/build/dsym-derived-*.log`); a
-failed build prints its `error:` lines and the log path.
+under `--output-dir`. Each app's folder is replaced only after that app builds, so a device run
+keeps earlier simulator dSYMs and a failed build keeps the previous ones. Full `xcodebuild` logs are
+written next to each derived-data folder (`Mobiles/ios/build/dsym-derived-*.log`,
+`Mobiles/react-native/ios/build/dsym-derived-*.log`); a failed build prints its `error:` lines and
+the log path. The script checks its prerequisites first (React Native `node_modules`, `node`, and
+`flutter`/`python3` for device builds). If `Pods/` is missing or out of sync it runs `pod install`,
+which may rewrite `Mobiles/react-native/ios/Podfile.lock`.
 **x86_64** is only in **simulator** dSYMs built for `generic/platform=iOS Simulator`. A **device**
 Release dSYM (`native-iphoneos/`) is **arm64 only**. Building for one simulator in Xcode produces an
 **arm64-only** simulator dSYM on Apple Silicon — use the script (or `generic/platform=iOS Simulator`)

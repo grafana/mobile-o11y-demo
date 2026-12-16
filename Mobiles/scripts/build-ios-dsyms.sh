@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build Release iOS binaries and collect app dSYM bundles for all three QuickPizza iOS demos.
 #
-# dSYM is only produced for Release (DEBUG_INFORMATION_FORMAT = dwarf-with-dsym).
+# Builds use Release with DEBUG_INFORMATION_FORMAT=dwarf-with-dsym passed to xcodebuild.
 # Debug builds intentionally use "dwarf" only — Cmd+R in Xcode will not create *.app.dSYM.
 #
 # Architectures:
@@ -21,20 +21,28 @@
 #   bash Mobiles/scripts/build-ios-dsyms.sh --platform all
 #   bash Mobiles/scripts/build-ios-dsyms.sh --platform all --output-dir /tmp/dsyms
 #
-# Output defaults to Mobiles/build/ios-dsyms/. Each run replaces only the folders for the platform
-# it builds. Full xcodebuild logs are written next to each derived-data folder (dsym-derived-*.log).
+# Output defaults to Mobiles/build/ios-dsyms/. Each app's folder is replaced only after that app
+# builds; a failed build keeps the previous dSYMs. Full xcodebuild logs are written next to each
+# derived-data folder (dsym-derived-*.log).
+#
+# Needs node and Mobiles/react-native/node_modules (yarn install --immutable), plus python3 and
+# flutter for device builds. When Pods/ is missing or out of sync, the script runs pod install,
+# which may rewrite Mobiles/react-native/ios/Podfile.lock; check git diff before committing.
 #
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MOBILES_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+RN_IOS="$MOBILES_DIR/react-native/ios"
 
 PLATFORM="simulator"
 OUTPUT_DIR="$MOBILES_DIR/build/ios-dsyms"
 
 usage() {
-  sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
-  exit "${1:-0}"
+  local code="${1:-0}" text
+  text="$(awk 'NR == 1 { next } !/^#/ { exit } { sub(/^# ?/, ""); print }' "$0")"
+  if [[ "$code" -eq 0 ]]; then echo "$text"; else echo "$text" >&2; fi
+  exit "$code"
 }
 
 while [[ $# -gt 0 ]]; do
@@ -78,28 +86,62 @@ EOF
   echo "Using $(xcodebuild -version | head -1) at $dev_dir"
 }
 
+pods_out_of_sync() {
+  [[ ! -f "$RN_IOS/Pods/Manifest.lock" ]] || ! cmp -s "$RN_IOS/Podfile.lock" "$RN_IOS/Pods/Manifest.lock"
+}
+
+# Fails before the first (slow) build instead of after it.
+check_prerequisites() {
+  local -a problems=()
+  command -v lipo >/dev/null 2>&1 || problems+=("lipo not found (it ships with Xcode)")
+  command -v node >/dev/null 2>&1 || problems+=("node not found (the React Native build bundles JavaScript with it)")
+  if [[ ! -d "$MOBILES_DIR/react-native/node_modules/react-native" ]]; then
+    problems+=("React Native dependencies missing: cd Mobiles/react-native && yarn install --immutable")
+  fi
+  if pods_out_of_sync && ! command -v pod >/dev/null 2>&1; then
+    problems+=("pod not found and Pods/ needs installing: cd Mobiles/react-native/ios && bundle install && bundle exec pod install")
+  fi
+  if [[ "$PLATFORM" != simulator ]]; then
+    command -v flutter >/dev/null 2>&1 || problems+=("flutter not found (needed for --platform $PLATFORM)")
+    command -v python3 >/dev/null 2>&1 || problems+=("python3 not found (needed to pick the Flutter config)")
+  fi
+  if [[ ${#problems[@]} -gt 0 ]]; then
+    echo "ERROR: missing prerequisites:" >&2
+    printf '  - %s\n' "${problems[@]}" >&2
+    exit 1
+  fi
+}
+
 run_xcodebuild() {
   local log="$1"
   shift
   mkdir -p "$(dirname "$log")"
+  echo "Building… full log: $log"
   if ! xcodebuild "$@" >"$log" 2>&1; then
     grep -E 'error:' "$log" | head -20 >&2 || true
     echo "ERROR: xcodebuild failed; full log: $log" >&2
     exit 1
   fi
   tail -3 "$log"
-  echo "Full log: $log"
+}
+
+# Replaces $OUTPUT_DIR/<label> with its staged copy, so earlier dSYMs survive until a build succeeds.
+publish_dsyms() {
+  local label="$1"
+  rm -rf "${OUTPUT_DIR:?}/$label"
+  mv "$STAGING_DIR/$label" "$OUTPUT_DIR/$label"
 }
 
 collect_app_dsyms() {
   local label="$1"
   local search_root="$2"
-  local dest="$OUTPUT_DIR/$label"
-  mkdir -p "$dest"
+  local stage="$STAGING_DIR/$label"
+  rm -rf "$stage"
+  mkdir -p "$stage"
   local found=0
   while IFS= read -r -d '' dsym; do
     found=1
-    cp -R "$dsym" "$dest/"
+    cp -R "$dsym" "$stage/"
     echo "  $dsym"
     echo "    matching app: ${dsym%.dSYM}"
   done < <(find "$search_root" -name '*.app.dSYM' -type d -print0 2>/dev/null || true)
@@ -107,6 +149,7 @@ collect_app_dsyms() {
     echo "ERROR: No *.app.dSYM under $search_root" >&2
     return 1
   fi
+  publish_dsyms "$label"
 }
 
 report_dsym_archs() {
@@ -162,6 +205,7 @@ build_for_sdk() {
     -destination "$DESTINATION" \
     -derivedDataPath "$NATIVE_DERIVED" \
     CODE_SIGNING_ALLOWED=NO \
+    DEBUG_INFORMATION_FORMAT=dwarf-with-dsym \
     ${EXTRA_XCODEBUILD[@]+"${EXTRA_XCODEBUILD[@]}"} \
     build
   local native_products="$NATIVE_DERIVED/Build/Products/$PRODUCTS_SUFFIX"
@@ -172,8 +216,7 @@ build_for_sdk() {
   report_dsym_archs QuickPizzaIos "$native_dsym"
 
   echo "==> React Native iOS [$sdk_label]"
-  local RN_IOS="$MOBILES_DIR/react-native/ios"
-  if [[ ! -f "$RN_IOS/Pods/Manifest.lock" ]] || ! cmp -s "$RN_IOS/Podfile.lock" "$RN_IOS/Pods/Manifest.lock"; then
+  if pods_out_of_sync; then
     echo "Running pod install (Pods/ missing or out of sync with Podfile.lock)…"
     (cd "$RN_IOS" && pod install)
   fi
@@ -187,6 +230,7 @@ build_for_sdk() {
     -destination "$DESTINATION" \
     -derivedDataPath "$RN_DERIVED" \
     CODE_SIGNING_ALLOWED=NO \
+    DEBUG_INFORMATION_FORMAT=dwarf-with-dsym \
     ${EXTRA_XCODEBUILD[@]+"${EXTRA_XCODEBUILD[@]}"} \
     build
   echo "React Native app dSYM:"
@@ -213,33 +257,33 @@ EOF
     (cd "$FLUTTER_DIR" && "${FLUTTER_CMD[@]}")
     echo "Flutter dSYM bundles (app + frameworks):"
     local FLUTTER_OUT="$FLUTTER_DIR/build/ios/Release-iphoneos"
-    mkdir -p "$OUTPUT_DIR/flutter-iphoneos"
+    local stage="$STAGING_DIR/flutter-iphoneos"
+    rm -rf "$stage"
+    mkdir -p "$stage"
     while IFS= read -r -d '' dsym; do
-      cp -R "$dsym" "$OUTPUT_DIR/flutter-iphoneos/"
+      cp -R "$dsym" "$stage/"
       echo "  $dsym"
-      report_dsym_archs "$(basename "$dsym")" "$OUTPUT_DIR/flutter-iphoneos/$(basename "$dsym")"
     done < <(find "$FLUTTER_OUT" -name '*.dSYM' -type d -print0)
-    if [[ ! -d "$OUTPUT_DIR/flutter-iphoneos/Runner.app.dSYM" ]]; then
+    if [[ ! -d "$stage/Runner.app.dSYM" ]]; then
       echo "ERROR: No Runner.app.dSYM under $FLUTTER_OUT" >&2
       return 1
     fi
     echo "    matching app: $FLUTTER_OUT/Runner.app"
+    publish_dsyms flutter-iphoneos
+    local dsym
+    for dsym in "$OUTPUT_DIR/flutter-iphoneos"/*.dSYM; do
+      report_dsym_archs "$(basename "$dsym")" "$dsym"
+    done
   fi
 }
 
 ARTIFACT_SUBDIRS=(native-iphonesimulator react-native-iphonesimulator native-iphoneos react-native-iphoneos flutter-iphoneos)
 
-case "$PLATFORM" in
-  simulator) CLEAR_SUBDIRS=(native-iphonesimulator react-native-iphonesimulator) ;;
-  device) CLEAR_SUBDIRS=(native-iphoneos react-native-iphoneos flutter-iphoneos) ;;
-  all) CLEAR_SUBDIRS=("${ARTIFACT_SUBDIRS[@]}") ;;
-esac
-
 require_xcode
+check_prerequisites
 mkdir -p "$OUTPUT_DIR"
-for d in "${CLEAR_SUBDIRS[@]}"; do
-  rm -rf "${OUTPUT_DIR:?}/$d"
-done
+STAGING_DIR="$(mktemp -d "$OUTPUT_DIR/.staging.XXXXXX")"
+trap 'rm -rf "$STAGING_DIR"' EXIT
 
 case "$PLATFORM" in
   simulator) build_for_sdk simulator ;;

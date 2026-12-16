@@ -6,6 +6,7 @@
 |----------|---------|
 | `ci.yaml` | **Authoritative CI.** Builds the binary from source, runs linters, and runs the full k6 test suite (foundations, internal, browser). Runs on every push. |
 | `docker_publish.yaml` | Builds and pushes multi-arch Docker images to GHCR on release. |
+| `mobile_scripts_tests.yaml` | Runs shellcheck and the stubbed tests in `Mobiles/scripts/tests/` on macOS when `Mobiles/scripts/**` changes. |
 
 ## Demo workflows (`example_*`)
 
