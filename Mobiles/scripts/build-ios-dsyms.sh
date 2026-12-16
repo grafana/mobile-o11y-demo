@@ -19,6 +19,10 @@
 #   bash Mobiles/scripts/build-ios-dsyms.sh --platform device
 #   bash Mobiles/scripts/build-ios-dsyms.sh --platform simulator
 #   bash Mobiles/scripts/build-ios-dsyms.sh --platform all
+#   bash Mobiles/scripts/build-ios-dsyms.sh --platform all --output-dir /tmp/dsyms
+#
+# Output defaults to Mobiles/build/ios-dsyms/. Each run replaces only the folders for the platform
+# it builds. Full xcodebuild logs are written next to each derived-data folder (dsym-derived-*.log).
 #
 set -euo pipefail
 
@@ -29,7 +33,7 @@ PLATFORM="simulator"
 OUTPUT_DIR="$MOBILES_DIR/build/ios-dsyms"
 
 usage() {
-  sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -72,6 +76,19 @@ EOF
     exit 1
   fi
   echo "Using $(xcodebuild -version | head -1) at $dev_dir"
+}
+
+run_xcodebuild() {
+  local log="$1"
+  shift
+  mkdir -p "$(dirname "$log")"
+  if ! xcodebuild "$@" >"$log" 2>&1; then
+    grep -E 'error:' "$log" | head -20 >&2 || true
+    echo "ERROR: xcodebuild failed; full log: $log" >&2
+    exit 1
+  fi
+  tail -3 "$log"
+  echo "Full log: $log"
 }
 
 collect_app_dsyms() {
@@ -137,7 +154,7 @@ build_for_sdk() {
   SRCROOT="$IOS_DIR" bash "$IOS_DIR/Scripts/generate-config.sh"
   local NATIVE_DERIVED="$IOS_DIR/build/dsym-derived-$sdk_label"
   rm -rf "$NATIVE_DERIVED"
-  xcodebuild \
+  run_xcodebuild "$NATIVE_DERIVED.log" \
     -project "$IOS_DIR/QuickPizzaIos.xcodeproj" \
     -scheme QuickPizzaIos \
     -configuration Release \
@@ -146,7 +163,7 @@ build_for_sdk() {
     -derivedDataPath "$NATIVE_DERIVED" \
     CODE_SIGNING_ALLOWED=NO \
     ${EXTRA_XCODEBUILD[@]+"${EXTRA_XCODEBUILD[@]}"} \
-    build | tail -5
+    build
   local native_products="$NATIVE_DERIVED/Build/Products/$PRODUCTS_SUFFIX"
   echo "Native app dSYM:"
   collect_app_dsyms "$NATIVE_LABEL" "$native_products"
@@ -162,7 +179,7 @@ build_for_sdk() {
   fi
   local RN_DERIVED="$RN_IOS/build/dsym-derived-$sdk_label"
   rm -rf "$RN_DERIVED"
-  xcodebuild \
+  run_xcodebuild "$RN_DERIVED.log" \
     -workspace "$RN_IOS/QuickPizza.xcworkspace" \
     -scheme QuickPizza \
     -configuration Release \
@@ -171,7 +188,7 @@ build_for_sdk() {
     -derivedDataPath "$RN_DERIVED" \
     CODE_SIGNING_ALLOWED=NO \
     ${EXTRA_XCODEBUILD[@]+"${EXTRA_XCODEBUILD[@]}"} \
-    build | tail -5
+    build
   echo "React Native app dSYM:"
   collect_app_dsyms "$RN_LABEL" "$RN_DERIVED/Build/Products/$PRODUCTS_SUFFIX"
   local rn_dsym
@@ -212,9 +229,15 @@ EOF
 
 ARTIFACT_SUBDIRS=(native-iphonesimulator react-native-iphonesimulator native-iphoneos react-native-iphoneos flutter-iphoneos)
 
+case "$PLATFORM" in
+  simulator) CLEAR_SUBDIRS=(native-iphonesimulator react-native-iphonesimulator) ;;
+  device) CLEAR_SUBDIRS=(native-iphoneos react-native-iphoneos flutter-iphoneos) ;;
+  all) CLEAR_SUBDIRS=("${ARTIFACT_SUBDIRS[@]}") ;;
+esac
+
 require_xcode
 mkdir -p "$OUTPUT_DIR"
-for d in "${ARTIFACT_SUBDIRS[@]}"; do
+for d in "${CLEAR_SUBDIRS[@]}"; do
   rm -rf "${OUTPUT_DIR:?}/$d"
 done
 
