@@ -191,9 +191,13 @@ EOF
   fi
 }
 
+ARTIFACT_SUBDIRS=(native-iphonesimulator react-native-iphonesimulator native-iphoneos react-native-iphoneos flutter-iphoneos)
+
 require_xcode
-rm -rf "$OUTPUT_DIR"
 mkdir -p "$OUTPUT_DIR"
+for d in "${ARTIFACT_SUBDIRS[@]}"; do
+  rm -rf "${OUTPUT_DIR:?}/$d"
+done
 
 case "$PLATFORM" in
   simulator) build_for_sdk simulator ;;
@@ -207,4 +211,8 @@ esac
 echo ""
 echo "Collected dSYM artifacts under:"
 echo "  $OUTPUT_DIR"
-find "$OUTPUT_DIR" -name '*.dSYM' -type d | sort
+for d in "${ARTIFACT_SUBDIRS[@]}"; do
+  if [[ -d "$OUTPUT_DIR/$d" ]]; then
+    find "$OUTPUT_DIR/$d" -name '*.dSYM' -type d
+  fi
+done | sort
