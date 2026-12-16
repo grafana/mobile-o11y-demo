@@ -25,7 +25,8 @@ jobs:
 
     steps:
       - name: Get Vault secrets
-        uses: grafana/shared-workflows/actions/get-vault-secrets@5d7e361bc7e0a183cde8afe9899fb7b596d2659b # v1.2.0
+        id: vault-secrets
+        uses: grafana/shared-workflows/actions/get-vault-secrets@9db747257befb42b5a69e806d2eb3f722110e0e0 # get-vault-secrets/v2.2.1
         with:
           repo_secrets: |
             OPENAI_API_KEY=openai_api_key:value
@@ -37,6 +38,8 @@ jobs:
           persist-credentials: false
 
       - name: Start dual-stack forwarding
+        env:
+          MOBILE_TELEMETRY_DESTINATIONS: ${{ fromJSON(steps.vault-secrets.outputs.secrets).MOBILE_TELEMETRY_DESTINATIONS }}
         run: |
           brew install openssl@3 pcre2
           bash Mobiles/telemetry/install-tools.sh
@@ -165,7 +168,7 @@ jobs:
       - name: Install iOS app and run e2e tests
         timeout-minutes: 45
         env:
-          OPENAI_API_KEY: ${{ env.OPENAI_API_KEY }}
+          OPENAI_API_KEY: ${{ fromJSON(steps.vault-secrets.outputs.secrets).OPENAI_API_KEY }}
         run: bash .github/scripts/mobile-telemetry-ios-e2e.sh ios-native "${{ steps.build-ios-app.outputs.app_path }}"
 
       - name: Finish telemetry export

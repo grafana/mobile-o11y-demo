@@ -37,7 +37,8 @@ jobs:
 
     steps:
       - name: Get Vault secrets
-        uses: grafana/shared-workflows/actions/get-vault-secrets@5d7e361bc7e0a183cde8afe9899fb7b596d2659b # v1.2.0
+        id: vault-secrets
+        uses: grafana/shared-workflows/actions/get-vault-secrets@9db747257befb42b5a69e806d2eb3f722110e0e0 # get-vault-secrets/v2.2.1
         with:
           repo_secrets: |
             OPENAI_API_KEY=openai_api_key:value
@@ -49,6 +50,8 @@ jobs:
           persist-credentials: false
 
       - name: Start dual-stack forwarding
+        env:
+          MOBILE_TELEMETRY_DESTINATIONS: ${{ fromJSON(steps.vault-secrets.outputs.secrets).MOBILE_TELEMETRY_DESTINATIONS }}
         run: |
           sudo apt-get update && sudo apt-get install -y build-essential libssl-dev libpcre2-dev
           bash Mobiles/telemetry/install-tools.sh
@@ -117,9 +120,8 @@ jobs:
 
       - name: Get optional symbol-upload secrets
         id: upload-secrets
-        uses: grafana/shared-workflows/actions/get-vault-secrets@a53fc80bc30b0a16a262520465db899fa3af08b7 # v1.3.2
+        uses: grafana/shared-workflows/actions/get-vault-secrets@9db747257befb42b5a69e806d2eb3f722110e0e0 # get-vault-secrets/v2.2.1
         with:
-          export_env: false
           ignore_missing: true
           repo_secrets: |
             FARO_SOURCEMAP_DEV_API_KEY=faro_sourcemap_primary_api_key:value
@@ -234,7 +236,7 @@ jobs:
         timeout-minutes: 45
         uses: reactivecircus/android-emulator-runner@b530d96654c385303d652368551fb075bc2f0b6b # v2.35.0
         env:
-          OPENAI_API_KEY: ${{ env.OPENAI_API_KEY }}
+          OPENAI_API_KEY: ${{ fromJSON(steps.vault-secrets.outputs.secrets).OPENAI_API_KEY }}
         with:
           api-level: 34
           arch: x86_64
