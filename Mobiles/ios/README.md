@@ -146,6 +146,13 @@ Release dSYM (`native-iphoneos/`) is **arm64 only**. Building for one simulator 
 **arm64-only** simulator dSYM on Apple Silicon — use the script (or `generic/platform=iOS Simulator`)
 when you need **x86_64** for Intel simulators or CI.
 
+A dSYM only symbolicates the binary from the **same build** (matching UUID). The script's dSYMs
+match the unsigned `.app` it prints next to each one (install that build on a simulator with
+`xcrun simctl install`), not an app you built or installed another way. Flutter is built with
+`--dart-define-from-file=config.json` when that file exists, like `flutter run`. To symbolicate a
+crash from an installed app, use the `.dSYM` from the build you installed (Xcode's Release products
+folder, or the `dSYMs/` folder of an archive) and check it with `dwarfdump --uuid`.
+
 ## Real device on BrowserStack (optional)
 
 BrowserStack re-signs uploads, so build an unsigned IPA:

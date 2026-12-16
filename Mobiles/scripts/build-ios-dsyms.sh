@@ -10,6 +10,10 @@
 #     Use generic/platform=iOS Simulator and ONLY_ACTIVE_ARCH=NO (this script does both).
 #     Building for one simulator UUID (Xcode Cmd+R, sim-run.sh) yields arm64-only dSYM on Apple Silicon.
 #
+# A dSYM only symbolicates the binary from the same build (matching UUID). These dSYMs match the
+# unsigned .app printed next to each one, not an app built or installed another way. For crashes
+# from an installed app, use the .dSYM produced by that build and check it with dwarfdump --uuid.
+#
 # Usage (from repo root or anywhere):
 #   bash Mobiles/scripts/build-ios-dsyms.sh
 #   bash Mobiles/scripts/build-ios-dsyms.sh --platform device
@@ -25,7 +29,7 @@ PLATFORM="simulator"
 OUTPUT_DIR="$MOBILES_DIR/build/ios-dsyms"
 
 usage() {
-  sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -80,6 +84,7 @@ collect_app_dsyms() {
     found=1
     cp -R "$dsym" "$dest/"
     echo "  $dsym"
+    echo "    matching app: ${dsym%.dSYM}"
   done < <(find "$search_root" -name '*.app.dSYM' -type d -print0 2>/dev/null || true)
   if [[ $found -eq 0 ]]; then
     echo "ERROR: No *.app.dSYM under $search_root" >&2
@@ -178,6 +183,9 @@ EOF
   else
     echo "==> Flutter iOS [device]"
     local FLUTTER_DIR="$MOBILES_DIR/flutter"
+    if [[ -f "$FLUTTER_DIR/config.json" ]]; then
+      FLUTTER_CMD+=(--dart-define-from-file=config.json)
+    fi
     (cd "$FLUTTER_DIR" && flutter pub get >/dev/null)
     (cd "$FLUTTER_DIR" && "${FLUTTER_CMD[@]}")
     echo "Flutter dSYM bundles (app + frameworks):"
@@ -192,6 +200,7 @@ EOF
       echo "ERROR: No Runner.app.dSYM under $FLUTTER_OUT" >&2
       return 1
     fi
+    echo "    matching app: $FLUTTER_OUT/Runner.app"
   fi
 }
 
