@@ -147,9 +147,11 @@ Release dSYM (`native-iphoneos/`) is **arm64 only**. Building for one simulator 
 when you need **x86_64** for Intel simulators or CI.
 
 A dSYM only symbolicates the binary from the **same build** (matching UUID). The script's dSYMs
-match the unsigned `.app` it prints next to each one (install that build on a simulator with
-`xcrun simctl install`), not an app you built or installed another way. Flutter is built with
-`--dart-define-from-file=config.json` when that file exists, like `flutter run`. To symbolicate a
+match the unsigned `.app` it prints next to each one, not an app you built or installed another
+way. For simulator builds you can install that exact `.app` with `xcrun simctl install`; device
+builds are unsigned and can't be installed as built. Flutter uses the same config file as its run
+scripts (`Mobiles/telemetry/flutter-config.py`): `QUICKPIZZA_FLUTTER_CONFIG_FILE`, the active
+dual-stack config, or `config.json`. To symbolicate a
 crash from an installed app, use the `.dSYM` from the build you installed (Xcode's Release products
 folder, or the `dSYMs/` folder of an archive) and check it with `dwarfdump --uuid`.
 

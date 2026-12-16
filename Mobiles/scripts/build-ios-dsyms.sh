@@ -134,7 +134,7 @@ build_for_sdk() {
   fi
   # The Xcode phase that writes BuildConfig.generated.swift runs after sources are collected, so a
   # fresh clone's first build can't see the file.
-  SRCROOT="$IOS_DIR" bash "$IOS_DIR/Scripts/generate-config.sh" >/dev/null
+  SRCROOT="$IOS_DIR" bash "$IOS_DIR/Scripts/generate-config.sh"
   local NATIVE_DERIVED="$IOS_DIR/build/dsym-derived-$sdk_label"
   rm -rf "$NATIVE_DERIVED"
   xcodebuild \
@@ -186,8 +186,11 @@ EOF
   else
     echo "==> Flutter iOS [device]"
     local FLUTTER_DIR="$MOBILES_DIR/flutter"
-    if [[ -f "$FLUTTER_DIR/config.json" ]]; then
-      FLUTTER_CMD+=(--dart-define-from-file=config.json)
+    local flutter_config
+    if flutter_config="$(python3 "$MOBILES_DIR/telemetry/flutter-config.py")"; then
+      FLUTTER_CMD+=("--dart-define-from-file=$flutter_config")
+    else
+      echo "WARN: building Flutter without a config file" >&2
     fi
     (cd "$FLUTTER_DIR" && flutter pub get >/dev/null)
     (cd "$FLUTTER_DIR" && "${FLUTTER_CMD[@]}")
