@@ -137,7 +137,7 @@ build_for_sdk() {
     -destination "$DESTINATION" \
     -derivedDataPath "$NATIVE_DERIVED" \
     CODE_SIGNING_ALLOWED=NO \
-    "${EXTRA_XCODEBUILD[@]}" \
+    ${EXTRA_XCODEBUILD[@]+"${EXTRA_XCODEBUILD[@]}"} \
     build | tail -5
   local native_products="$NATIVE_DERIVED/Build/Products/$PRODUCTS_SUFFIX"
   echo "Native app dSYM:"
@@ -148,8 +148,8 @@ build_for_sdk() {
 
   echo "==> React Native iOS [$sdk_label]"
   local RN_IOS="$MOBILES_DIR/react-native/ios"
-  if [[ ! -d "$RN_IOS/Pods" ]]; then
-    echo "Running pod install (first-time setup)…"
+  if [[ ! -f "$RN_IOS/Pods/Manifest.lock" ]] || ! cmp -s "$RN_IOS/Podfile.lock" "$RN_IOS/Pods/Manifest.lock"; then
+    echo "Running pod install (Pods/ missing or out of sync with Podfile.lock)…"
     (cd "$RN_IOS" && pod install)
   fi
   local RN_DERIVED="$RN_IOS/build/dsym-derived-$sdk_label"
@@ -162,7 +162,7 @@ build_for_sdk() {
     -destination "$DESTINATION" \
     -derivedDataPath "$RN_DERIVED" \
     CODE_SIGNING_ALLOWED=NO \
-    "${EXTRA_XCODEBUILD[@]}" \
+    ${EXTRA_XCODEBUILD[@]+"${EXTRA_XCODEBUILD[@]}"} \
     build | tail -5
   echo "React Native app dSYM:"
   collect_app_dsyms "$RN_LABEL" "$RN_DERIVED/Build/Products/$PRODUCTS_SUFFIX"
@@ -188,6 +188,10 @@ EOF
       echo "  $dsym"
       report_dsym_archs "$(basename "$dsym")" "$OUTPUT_DIR/flutter-iphoneos/$(basename "$dsym")"
     done < <(find "$FLUTTER_OUT" -name '*.dSYM' -type d -print0)
+    if [[ ! -d "$OUTPUT_DIR/flutter-iphoneos/Runner.app.dSYM" ]]; then
+      echo "ERROR: No Runner.app.dSYM under $FLUTTER_OUT" >&2
+      return 1
+    fi
   fi
 }
 
