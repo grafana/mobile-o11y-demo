@@ -41,6 +41,11 @@ public final class GrafanaOtelRuntime: @unchecked Sendable {
   /// completion for the requests that use it.
   public let redirectGuard: GrafanaOtelRedirectGuard
 
+  #if canImport(UIKit) && !os(watchOS)
+    /// Flushes on `didEnterBackground`, so telemetry leaves before the app is suspended.
+    private var backgroundFlush: GrafanaOtelBackgroundFlush?
+  #endif
+
   init(
     tracerProvider: TracerProviderSdk,
     loggerProvider: LoggerProviderSdk,
@@ -55,6 +60,11 @@ public final class GrafanaOtelRuntime: @unchecked Sendable {
     self.retainedInstrumentations = retainedInstrumentations
     self.diskBuffer = diskBuffer
     self.redirectGuard = redirectGuard
+    #if canImport(UIKit) && !os(watchOS)
+      backgroundFlush = GrafanaOtelBackgroundFlush { [weak self] in
+        self?.forceFlush(timeout: GrafanaOtelBackgroundFlush.timeout)
+      }
+    #endif
   }
 
   /// The standard OpenTelemetry API entry point. Use this for all application instrumentation.
