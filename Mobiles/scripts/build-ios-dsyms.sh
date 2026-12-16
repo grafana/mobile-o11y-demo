@@ -1,0 +1,210 @@
+#!/usr/bin/env bash
+# Build Release iOS binaries and collect app dSYM bundles for all three QuickPizza iOS demos.
+#
+# dSYM is only produced for Release (DEBUG_INFORMATION_FORMAT = dwarf-with-dsym).
+# Debug builds intentionally use "dwarf" only — Cmd+R in Xcode will not create *.app.dSYM.
+#
+# Architectures:
+#   - Device (iphoneos) dSYMs are arm64 only — there is no x86_64 on physical devices.
+#   - Simulator dSYMs include x86_64 only when the .app is a fat binary (arm64 + x86_64).
+#     Use generic/platform=iOS Simulator and ONLY_ACTIVE_ARCH=NO (this script does both).
+#     Building for one simulator UUID (Xcode Cmd+R, sim-run.sh) yields arm64-only dSYM on Apple Silicon.
+#
+# Usage (from repo root or anywhere):
+#   bash Mobiles/scripts/build-ios-dsyms.sh
+#   bash Mobiles/scripts/build-ios-dsyms.sh --platform device
+#   bash Mobiles/scripts/build-ios-dsyms.sh --platform simulator
+#   bash Mobiles/scripts/build-ios-dsyms.sh --platform all
+#
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MOBILES_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+PLATFORM="simulator"
+OUTPUT_DIR="$MOBILES_DIR/build/ios-dsyms"
+
+usage() {
+  sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+  exit "${1:-0}"
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help) usage 0 ;;
+    --platform)
+      PLATFORM="${2:?--platform requires simulator, device, or all}"
+      shift 2
+      ;;
+    --output-dir)
+      OUTPUT_DIR="${2:?--output-dir requires a path}"
+      shift 2
+      ;;
+    *) echo "Unknown argument: $1" >&2; usage 1 ;;
+  esac
+done
+
+case "$PLATFORM" in
+  simulator|device|all) ;;
+  *)
+    echo "Invalid --platform: $PLATFORM (use simulator, device, or all)" >&2
+    exit 1
+    ;;
+esac
+
+require_xcode() {
+  local dev_dir
+  dev_dir="$(xcode-select -p 2>/dev/null || true)"
+  if [[ -z "$dev_dir" || "$dev_dir" != *Xcode.app* ]]; then
+    cat >&2 <<EOF
+Xcode command-line tools are not pointed at full Xcode.
+
+  sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer
+  sudo xcodebuild -license accept
+  sudo xcodebuild -runFirstLaunch
+
+Then install an iOS platform if flutter doctor warns (Xcode → Settings → Components).
+EOF
+    exit 1
+  fi
+  echo "Using $(xcodebuild -version | head -1) at $dev_dir"
+}
+
+collect_app_dsyms() {
+  local label="$1"
+  local search_root="$2"
+  local dest="$OUTPUT_DIR/$label"
+  mkdir -p "$dest"
+  local found=0
+  while IFS= read -r -d '' dsym; do
+    found=1
+    cp -R "$dsym" "$dest/"
+    echo "  $dsym"
+  done < <(find "$search_root" -name '*.app.dSYM' -type d -print0 2>/dev/null || true)
+  if [[ $found -eq 0 ]]; then
+    echo "ERROR: No *.app.dSYM under $search_root" >&2
+    return 1
+  fi
+}
+
+report_dsym_archs() {
+  local label="$1"
+  local dsym_bundle="$2"
+  local dwarf_dir="$dsym_bundle/Contents/Resources/DWARF"
+  local dwarf
+  dwarf="$(find "$dwarf_dir" -maxdepth 1 -type f 2>/dev/null | head -1 || true)"
+  if [[ -z "$dwarf" || ! -f "$dwarf" ]]; then
+    echo "WARN: no DWARF binary in $dsym_bundle" >&2
+    return
+  fi
+  echo "  $label: $(lipo -info "$dwarf" 2>&1)"
+}
+
+build_for_sdk() {
+  local sdk_label="$1" # simulator | device
+  local SDK DESTINATION PRODUCTS_SUFFIX NATIVE_LABEL RN_LABEL EXTRA_XCODEBUILD
+  local -a FLUTTER_CMD=()
+
+  if [[ "$sdk_label" == simulator ]]; then
+    SDK=iphonesimulator
+    DESTINATION='generic/platform=iOS Simulator'
+    PRODUCTS_SUFFIX="Release-iphonesimulator"
+    NATIVE_LABEL=native-iphonesimulator
+    RN_LABEL=react-native-iphonesimulator
+    EXTRA_XCODEBUILD=(ONLY_ACTIVE_ARCH=NO)
+  else
+    SDK=iphoneos
+    DESTINATION='generic/platform=iOS'
+    PRODUCTS_SUFFIX="Release-iphoneos"
+    NATIVE_LABEL=native-iphoneos
+    RN_LABEL=react-native-iphoneos
+    EXTRA_XCODEBUILD=()
+    FLUTTER_CMD=(flutter build ios --release --no-codesign)
+  fi
+
+  echo "==> Native iOS (SwiftUI) [$sdk_label]"
+  local IOS_DIR="$MOBILES_DIR/ios"
+  if [[ ! -f "$IOS_DIR/Config.xcconfig" ]]; then
+    cp -n "$IOS_DIR/Config.xcconfig.example" "$IOS_DIR/Config.xcconfig"
+  fi
+  local NATIVE_DERIVED="$IOS_DIR/build/dsym-derived-$sdk_label"
+  rm -rf "$NATIVE_DERIVED"
+  xcodebuild \
+    -project "$IOS_DIR/QuickPizzaIos.xcodeproj" \
+    -scheme QuickPizzaIos \
+    -configuration Release \
+    -sdk "$SDK" \
+    -destination "$DESTINATION" \
+    -derivedDataPath "$NATIVE_DERIVED" \
+    CODE_SIGNING_ALLOWED=NO \
+    "${EXTRA_XCODEBUILD[@]}" \
+    build | tail -5
+  local native_products="$NATIVE_DERIVED/Build/Products/$PRODUCTS_SUFFIX"
+  echo "Native app dSYM:"
+  collect_app_dsyms "$NATIVE_LABEL" "$native_products"
+  local native_dsym
+  native_dsym="$(find "$OUTPUT_DIR/$NATIVE_LABEL" -name '*.app.dSYM' -type d | head -1)"
+  report_dsym_archs QuickPizzaIos "$native_dsym"
+
+  echo "==> React Native iOS [$sdk_label]"
+  local RN_IOS="$MOBILES_DIR/react-native/ios"
+  if [[ ! -d "$RN_IOS/Pods" ]]; then
+    echo "Running pod install (first-time setup)…"
+    (cd "$RN_IOS" && pod install)
+  fi
+  local RN_DERIVED="$RN_IOS/build/dsym-derived-$sdk_label"
+  rm -rf "$RN_DERIVED"
+  xcodebuild \
+    -workspace "$RN_IOS/QuickPizza.xcworkspace" \
+    -scheme QuickPizza \
+    -configuration Release \
+    -sdk "$SDK" \
+    -destination "$DESTINATION" \
+    -derivedDataPath "$RN_DERIVED" \
+    CODE_SIGNING_ALLOWED=NO \
+    "${EXTRA_XCODEBUILD[@]}" \
+    build | tail -5
+  echo "React Native app dSYM:"
+  collect_app_dsyms "$RN_LABEL" "$RN_DERIVED/Build/Products/$PRODUCTS_SUFFIX"
+  local rn_dsym
+  rn_dsym="$(find "$OUTPUT_DIR/$RN_LABEL" -name '*.app.dSYM' -type d | head -1)"
+  report_dsym_archs QuickPizza "$rn_dsym"
+
+  if [[ "$sdk_label" == simulator ]]; then
+    cat >&2 <<EOF
+==> Flutter iOS [simulator]
+Flutter does not support Release for the iOS simulator. Use --platform device or --platform all for Flutter dSYMs.
+EOF
+  else
+    echo "==> Flutter iOS [device]"
+    local FLUTTER_DIR="$MOBILES_DIR/flutter"
+    (cd "$FLUTTER_DIR" && flutter pub get >/dev/null)
+    (cd "$FLUTTER_DIR" && "${FLUTTER_CMD[@]}")
+    echo "Flutter dSYM bundles (app + frameworks):"
+    local FLUTTER_OUT="$FLUTTER_DIR/build/ios/Release-iphoneos"
+    mkdir -p "$OUTPUT_DIR/flutter-iphoneos"
+    while IFS= read -r -d '' dsym; do
+      cp -R "$dsym" "$OUTPUT_DIR/flutter-iphoneos/"
+      echo "  $dsym"
+      report_dsym_archs "$(basename "$dsym")" "$OUTPUT_DIR/flutter-iphoneos/$(basename "$dsym")"
+    done < <(find "$FLUTTER_OUT" -name '*.dSYM' -type d -print0)
+  fi
+}
+
+require_xcode
+rm -rf "$OUTPUT_DIR"
+mkdir -p "$OUTPUT_DIR"
+
+case "$PLATFORM" in
+  simulator) build_for_sdk simulator ;;
+  device) build_for_sdk device ;;
+  all)
+    build_for_sdk simulator
+    build_for_sdk device
+    ;;
+esac
+
+echo ""
+echo "Collected dSYM artifacts under:"
+echo "  $OUTPUT_DIR"
+find "$OUTPUT_DIR" -name '*.dSYM' -type d | sort

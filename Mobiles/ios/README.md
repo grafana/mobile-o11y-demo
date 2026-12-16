@@ -131,6 +131,20 @@ Details: [iOS instrumentation guide](../docs/IOS_OBSERVABILITY_OTEL_GUIDE.md).
 **Symbols:** there is no dSYM upload. `faro-cli` uploads only JavaScript source maps and Android
 symbols, so MetricKit crash and hang stack traces arrive unsymbolicated. Release builds produce a
 dSYM (`dwarf-with-dsym`) if you need to symbolicate frames by hand, for example with `atos`.
+Debug builds (Xcode **Cmd+R**) do **not** emit `*.app.dSYM`. From the repo root, build and collect
+Release dSYMs for all three iOS demos with:
+
+```bash
+bash Mobiles/scripts/build-ios-dsyms.sh                     # simulator (fat arm64+x86_64 dSYM for native/RN)
+bash Mobiles/scripts/build-ios-dsyms.sh --platform device   # arm64-only device dSYM + Flutter
+bash Mobiles/scripts/build-ios-dsyms.sh --platform all      # both SDKs
+```
+
+Output lands under `Mobiles/build/ios-dsyms/` (`native-iphonesimulator/`, `native-iphoneos/`, …).
+**x86_64** is only in **simulator** dSYMs built for `generic/platform=iOS Simulator`. A **device**
+Release dSYM (`native-iphoneos/`) is **arm64 only**. Building for one simulator in Xcode produces an
+**arm64-only** simulator dSYM on Apple Silicon — use the script (or `generic/platform=iOS Simulator`)
+when you need **x86_64** for Intel simulators or CI.
 
 ## Real device on BrowserStack (optional)
 
