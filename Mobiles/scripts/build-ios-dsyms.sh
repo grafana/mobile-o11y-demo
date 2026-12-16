@@ -132,6 +132,9 @@ build_for_sdk() {
   if [[ ! -f "$IOS_DIR/Config.xcconfig" ]]; then
     cp -n "$IOS_DIR/Config.xcconfig.example" "$IOS_DIR/Config.xcconfig"
   fi
+  # The Xcode phase that writes BuildConfig.generated.swift runs after sources are collected, so a
+  # fresh clone's first build can't see the file.
+  SRCROOT="$IOS_DIR" bash "$IOS_DIR/Scripts/generate-config.sh" >/dev/null
   local NATIVE_DERIVED="$IOS_DIR/build/dsym-derived-$sdk_label"
   rm -rf "$NATIVE_DERIVED"
   xcodebuild \
