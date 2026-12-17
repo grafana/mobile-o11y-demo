@@ -177,7 +177,8 @@ QuickPizza-specific lessons:
 - The pinned instrumentation has open upstream gaps for
   [HTTP error metadata](https://github.com/open-telemetry/opentelemetry-swift/issues/1203) and
   [implicit server ports](https://github.com/open-telemetry/opentelemetry-swift/issues/1204).
-- Package-level limitations (no background flush, no `Retry-After` handling, signal-based session inactivity):
+- Package-level limitations (a flush on background but none on termination, no `Retry-After` handling,
+  signal-based session inactivity):
   [package README](../ios/grafana-opentelemetry-ios/README.md#known-limitations).
 
 ---
