@@ -63,6 +63,11 @@ class GrafanaOtelDiskBuffer {
   ///
   /// Unaffected by ``stopExporting()``: the worker's flush path never consults
   /// `exportCondition`, which is what lets a shutdown still deliver its final batch.
+  ///
+  /// `timeout` does not reach the batches read from disk. Upstream's worker sends them through the
+  /// wrapped exporter's `export` with no timeout, so each uses the exporter's 10-second transport
+  /// timeout. It reaches only the exporter's own `flush`, which has nothing to send here because
+  /// the exporters keep no in-memory retry copy under persistence.
   func flush(timeout: TimeInterval?) {
     let (spanQueue, logQueue) = lock.withLock { (self.spanQueue, self.logQueue) }
     _ = spanQueue?.flush(explicitTimeout: timeout)

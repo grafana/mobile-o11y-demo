@@ -49,6 +49,41 @@ final class GrafanaOtelWiringTests: XCTestCase {
     )
   }
 
+  /// Nothing reaches the providers or the disk queue after shutdown.
+  ///
+  /// The disk queue's flush ignores the gate that shutdown closes, so a flush after shutdown would
+  /// send a failed batch again.
+  func testForceFlushDoesNothingAfterShutdown() {
+    let events = EventLog()
+    let runtime = makeRuntime(buffer: SpyDiskBuffer(events: events), events: events)
+
+    runtime.shutdown(timeout: 1)
+    runtime.forceFlush(timeout: 1)
+
+    XCTAssertEqual(events.recorded(), ["disk.stopExporting", "trace.shutdown", "log.shutdown"])
+  }
+
+  /// Only the first shutdown does anything, for the same reason.
+  func testASecondShutdownDoesNothing() {
+    let events = EventLog()
+    let runtime = makeRuntime(buffer: SpyDiskBuffer(events: events), events: events)
+
+    runtime.shutdown(timeout: 1)
+    runtime.shutdown(timeout: 1)
+
+    XCTAssertEqual(events.recorded(), ["disk.stopExporting", "trace.shutdown", "log.shutdown"])
+  }
+
+  /// Also when the calls overlap.
+  func testConcurrentShutdownsShutDownOnce() {
+    let events = EventLog()
+    let runtime = makeRuntime(buffer: SpyDiskBuffer(events: events), events: events)
+
+    DispatchQueue.concurrentPerform(iterations: 8) { _ in runtime.shutdown(timeout: 1) }
+
+    XCTAssertEqual(events.recorded(), ["disk.stopExporting", "trace.shutdown", "log.shutdown"])
+  }
+
   /// Flushing must not gate export off as a side effect: the runtime stays usable after a flush.
   func testForceFlushDoesNotStopExporting() {
     let events = EventLog()

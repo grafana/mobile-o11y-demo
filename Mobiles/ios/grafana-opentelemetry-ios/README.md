@@ -314,9 +314,15 @@ Properties of the pinned upstream and of this package's instrumentation choices:
 - **No `Retry-After` handling and no delivery signal to the app.** Retries use upstream's adaptive
   1–20 s export delay. A wrong ingest URL
   looks like a working one from inside the app; only `diagnosticsHandler` shows the 404 or 401.
-- **No flush on background or termination.** Call `GrafanaOtelRuntime.forceFlush()` from your own
-  hooks, but **not on the main thread**: it blocks on synchronous export, up to the 10 s transport
-  timeout per pending batch.
+- **Flush on background only.** The runtime begins a background task inside `didEnterBackground`
+  and calls `forceFlush(timeout:)` on the next main-thread pass, once the notification's other
+  observers have recorded their telemetry. The flush runs off the main thread, with a 5 s ceiling
+  per batch sent straight to the network. With disk buffering on (the default), batches are sent
+  from disk, and upstream sends those without a timeout, so each can take the 10 s transport
+  timeout. After `shutdown()` it does nothing, like `forceFlush()`. There is no flush on
+  termination: iOS doesn't call `willTerminate` for a suspended app. Call
+  `GrafanaOtelRuntime.forceFlush()` from your own hooks for anything else, but **not on the main
+  thread**: it blocks on synchronous export, up to the 10 s transport timeout per pending batch.
 - **A provider flush does not reach the disk queue.** Batch processors' `forceFlush` writes to
   disk and returns. The runtime holds the persistence exporters and drains them as a second step.
 - **`shutdown()` gates the persistence workers rather than cancelling them.** Upstream's
