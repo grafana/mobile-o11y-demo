@@ -15,6 +15,10 @@
   final class GrafanaOtelBackgroundFlush: @unchecked Sendable {
     /// The per-batch ceiling for the flush. iOS gives a background task about 30 seconds, and an
     /// OTLP batch can otherwise wait for the exporter's 10-second timeout.
+    ///
+    /// Applies to batches sent straight to the network, that is with disk buffering off. With it
+    /// on, batches are sent from disk, and upstream sends those without a timeout, so each keeps
+    /// the 10 seconds. See ``GrafanaOtelRuntime/forceFlush(timeout:)``.
     static let timeout: TimeInterval = 5
 
     /// Begins a background task and returns the call that ends it.
@@ -33,8 +37,9 @@
     ) {
       self.notificationCenter = notificationCenter
       self.beginTask = beginTask ?? {
-        // `UIApplication.shared` is unavailable to extension-safe code, so it is looked up.
-        let application = UIApplication.value(forKeyPath: #keyPath(UIApplication.shared)) as? UIApplication
+        // `UIApplication.shared` is unavailable to extension-safe code, so it is looked up by name.
+        // `#keyPath(UIApplication.shared)` would still reference it and warn in extension builds.
+        let application = UIApplication.value(forKey: "sharedApplication") as? UIApplication
         let task = BackgroundTask(application: application)
         return { task.end() }
       }

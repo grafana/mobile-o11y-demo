@@ -84,6 +84,36 @@ final class GrafanaOtelDiskBufferTests: XCTestCase {
     XCTAssertEqual(network.exported().map(\.body), [.string("queued")])
   }
 
+  /// The flush timeout does not reach a batch sent from disk.
+  ///
+  /// Upstream's disk queue calls the wrapped exporter's `export` without a timeout, so each batch
+  /// sent from disk uses the exporter's own 10-second transport timeout. If this fails, upstream
+  /// now passes the timeout: update the notes on `GrafanaOtelRuntime.forceFlush`,
+  /// `GrafanaOtelDiskBuffer.flush`, the background flush and the README.
+  func testBufferFlushTimeoutDoesNotReachTheExportFromDisk() throws {
+    let network = RecordingLogRecordExporter()
+    let buffer = GrafanaOtelDiskBuffer()
+    let queue = PersistenceLogExporterDecorator(
+      logRecordExporter: network,
+      storageURL: storageURL,
+      exportCondition: buffer.exportCondition
+    )
+    buffer.adopt(logQueue: queue)
+
+    let processor = BatchLogRecordProcessor(logRecordExporter: queue)
+    let provider = LoggerProviderBuilder().with(processors: [processor]).build()
+    provider.loggerBuilder(instrumentationScopeName: "disk-buffer-test")
+      .build()
+      .logRecordBuilder()
+      .setBody(.string("queued"))
+      .emit()
+    _ = processor.forceFlush(explicitTimeout: 5)
+
+    buffer.flush(timeout: 5)
+    XCTAssertEqual(network.exported().map(\.body), [.string("queued")])
+    XCTAssertEqual(network.exportTimeouts(), [nil])
+  }
+
   /// `stopExporting` closes the condition the periodic worker reads on every tick.
   ///
   /// The worker's `DispatchWorkItem` cannot be cancelled from outside upstream —
@@ -148,11 +178,16 @@ private final class RecordingSpanExporter: SpanExporter, @unchecked Sendable {
 private final class RecordingLogRecordExporter: LogRecordExporter, @unchecked Sendable {
   private let lock = NSLock()
   private var records: [ReadableLogRecord] = []
+  private var timeouts: [TimeInterval?] = []
 
   func exported() -> [ReadableLogRecord] { lock.withLock { records } }
+  func exportTimeouts() -> [TimeInterval?] { lock.withLock { timeouts } }
 
   func export(logRecords: [ReadableLogRecord], explicitTimeout: TimeInterval?) -> ExportResult {
-    lock.withLock { records.append(contentsOf: logRecords) }
+    lock.withLock {
+      records.append(contentsOf: logRecords)
+      timeouts.append(explicitTimeout)
+    }
     return .success
   }
 

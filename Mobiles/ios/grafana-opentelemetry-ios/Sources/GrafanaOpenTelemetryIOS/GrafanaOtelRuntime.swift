@@ -42,9 +42,15 @@ public final class GrafanaOtelRuntime: @unchecked Sendable {
   public let redirectGuard: GrafanaOtelRedirectGuard
 
   #if canImport(UIKit) && !os(watchOS)
-    /// Flushes on `didEnterBackground`, so telemetry leaves before the app is suspended.
+    /// Flushes on `didEnterBackground`, so telemetry leaves before the app is suspended. Set once,
+    /// in `init`. It goes through ``forceFlush(timeout:)``, so it does nothing after
+    /// ``shutdown(timeout:)``.
     private var backgroundFlush: GrafanaOtelBackgroundFlush?
   #endif
+
+  private let lock = NSLock()
+  /// Set by the first ``shutdown(timeout:)``.
+  private var isShutDown = false
 
   init(
     tracerProvider: TracerProviderSdk,
@@ -52,7 +58,8 @@ public final class GrafanaOtelRuntime: @unchecked Sendable {
     flushableLogRecordProcessors: [LogRecordProcessor],
     retainedInstrumentations: [AnyObject],
     diskBuffer: GrafanaOtelDiskBuffer,
-    redirectGuard: GrafanaOtelRedirectGuard
+    redirectGuard: GrafanaOtelRedirectGuard,
+    notificationCenter: NotificationCenter = .default
   ) {
     self.tracerProvider = tracerProvider
     self.loggerProvider = loggerProvider
@@ -61,7 +68,9 @@ public final class GrafanaOtelRuntime: @unchecked Sendable {
     self.diskBuffer = diskBuffer
     self.redirectGuard = redirectGuard
     #if canImport(UIKit) && !os(watchOS)
-      backgroundFlush = GrafanaOtelBackgroundFlush { [weak self] in
+      backgroundFlush = GrafanaOtelBackgroundFlush(
+        notificationCenter: notificationCenter
+      ) { [weak self] in
         self?.forceFlush(timeout: GrafanaOtelBackgroundFlush.timeout)
       }
     #endif
@@ -86,8 +95,12 @@ public final class GrafanaOtelRuntime: @unchecked Sendable {
   /// With disk buffering the disk queue is drained too, in a second step after the providers. The
   /// batch processors' own `forceFlush` only reaches `export`, which under persistence writes to
   /// disk and returns, so flushing the providers alone would leave the batch queued for the
-  /// periodic worker. See ``GrafanaOtelDiskBuffer``.
+  /// periodic worker. See ``GrafanaOtelDiskBuffer``. `timeout` does not reach the batches sent
+  /// from disk: upstream's disk queue sends them without one, so each can take the full 10 seconds.
+  ///
+  /// Does nothing after ``shutdown(timeout:)``.
   public func forceFlush(timeout: TimeInterval? = nil) {
+    guard !lock.withLock({ isShutDown }) else { return }
     tracerProvider.forceFlush(timeout: timeout)
     for processor in flushableLogRecordProcessors {
       _ = processor.forceFlush(explicitTimeout: timeout)
@@ -107,7 +120,17 @@ public final class GrafanaOtelRuntime: @unchecked Sendable {
   /// batch whose earlier send failed. The disk workers are gated off first, before the providers
   /// are asked to shut down, because upstream keeps rescheduling them and provides no way to
   /// cancel them from here; they stay parked and idle for the rest of the process.
+  ///
+  /// Only the first call does anything, and after it ``forceFlush(timeout:)`` does nothing, which
+  /// also stops the flush on background. The disk queue's flush ignores the gate, so a second
+  /// shutdown or a later flush would otherwise send a failed batch again. A flush already running
+  /// when shutdown starts may still finish.
   public func shutdown(timeout: TimeInterval? = nil) {
+    let wasShutDown = lock.withLock {
+      defer { isShutDown = true }
+      return isShutDown
+    }
+    guard !wasShutDown else { return }
     diskBuffer.stopExporting()
     tracerProvider.shutdown()
     for processor in flushableLogRecordProcessors {
