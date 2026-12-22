@@ -19,6 +19,10 @@
     /// Applies to batches sent straight to the network, that is with disk buffering off. With it
     /// on, batches are sent from disk, and upstream sends those without a timeout, so each keeps
     /// the 10 seconds. See ``GrafanaOtelRuntime/forceFlush(timeout:)``.
+    ///
+    /// It also covers the wait for an export that is already running. If that one takes longer,
+    /// upstream cancels this batch before it starts and drops it. Without a ceiling, a slow export
+    /// could use up the time iOS gives instead.
     static let timeout: TimeInterval = 5
 
     /// Begins a background task and returns the call that ends it.
