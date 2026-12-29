@@ -63,6 +63,16 @@ class GrafanaOtelDiskBuffer {
   ///
   /// Unaffected by ``stopExporting()``: the worker's flush path never consults
   /// `exportCondition`, which is what lets a shutdown still deliver its final batch.
+  ///
+  /// Known upstream limit (opentelemetry-swift 3.0.0): this can read a file that is still open for
+  /// writing, and the file is deleted after its upload. A batch added to it during the upload is
+  /// lost. One batch per file (`maxObjectsInFile: 1`) doesn't fix it: files are named by the
+  /// millisecond, so two batches written in the same one overwrite each other.
+  ///
+  /// `timeout` does not reach the batches read from disk. Upstream's worker sends them through the
+  /// wrapped exporter's `export` with no timeout, so each uses the exporter's 10-second transport
+  /// timeout. It reaches only the exporter's own `flush`, which has nothing to send here because
+  /// the exporters keep no in-memory retry copy under persistence.
   func flush(timeout: TimeInterval?) {
     let (spanQueue, logQueue) = lock.withLock { (self.spanQueue, self.logQueue) }
     _ = spanQueue?.flush(explicitTimeout: timeout)

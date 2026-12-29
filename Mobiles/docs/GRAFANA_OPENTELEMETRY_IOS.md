@@ -140,8 +140,10 @@ Open:
 - [ ] Validate a released package from a separate consumer resolving it by URL and tag.
 - [ ] Decide whether Objective-C interop is required, or state Swift-only is intentional.
 - [ ] Add public-API stability checking before a versioned release.
-- [ ] Add background and termination flush hooks, and an export-health path beyond the diagnostics
-  callback. `forceFlush` blocks on synchronous export, so a hook cannot call it on the main thread.
+- [x] Flush on background, off the main thread and inside a background task. There is no flush on
+  termination: iOS doesn't call `willTerminate` for a suspended app.
+- [ ] Add an export-health path beyond the diagnostics callback. `forceFlush` blocks on synchronous
+  export, so a hook cannot call it on the main thread.
 - [x] Automate retry across process termination and relaunch (session validation harness).
 - [ ] Confirm the buffering latency is acceptable for live demos.
 - [ ] Decide whether to strip `device.id`. Upstream sends `identifierForVendor`, ingest keeps it on
